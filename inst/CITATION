@@ -10,9 +10,9 @@ bibentry(
 
 bibentry(
   bibtype = "Manual",
-  title = "ptcompete: Car and Public Transport Route Competitiveness for Any City",
+  title = "ptcompeteR: Car and Public Transport Route Competitiveness for Any City",
   author = person("Marcin", "Wozniak"),
   year = 2026,
   note = "R package version 0.1.0",
-  url = "https://github.com/wozniak2/ptcompete"
+  url = "https://github.com/wozniak2/pt-competeR"
 )

@@ -20,7 +20,8 @@ pc_run(
   workplace_args = list(),
   drivers = TRUE,
   memory = "16G",
-  cache_dir = file.path(dir, "inputs")
+  cache_dir = file.path(dir, "inputs"),
+  units = NULL
 )
 }
 \arguments{
@@ -57,9 +58,17 @@ settings: GHSL tiles and clips, OSM layers and r5r networks. Point several
 runs (variants, cities) to the same folder to store these only once; files
 are named by a key of the area and input files, so cities do not collide.
 Default: \code{dir/inputs}.}
+
+\item{units}{Optional sf polygons (e.g. municipalities) for
+\code{\link[=pc_unit_summary]{pc_unit_summary()}}. For European cities found by \code{\link[=pc_find_city]{pc_find_city()}} the
+Eurostat municipalities (\code{\link[=pc_lau]{pc_lau()}}) are used automatically.}
 }
 \value{
-A list with all intermediate results; timings in \verb{$timing}.
+A list with \code{area}, \code{departure}, \code{grid}, \code{cells}, \code{od} (pairs),
+\code{stops}, \code{origins} (typology and job accessibility), \code{destinations}
+(workplace view), \code{units} (municipality summary), \code{drivers}, \code{summary}
+(one-row city summary) and \code{timing}. The same results are written to
+\code{dir} as GeoPackages and CSV files.
 }
 \description{
 Chains \code{\link[=pc_ghs_download]{pc_ghs_download()}}, \code{\link[=pc_osm_layers]{pc_osm_layers()}}, \code{\link[=pc_grid]{pc_grid()}},

@@ -1,4 +1,4 @@
-#' ptcompete: car and public transport route competitiveness for any city
+#' ptcompeteR: car and public transport route competitiveness for any city
 #'
 #' The workflow, one function per step:
 #' 1. [pc_area()] core city and commuting region;

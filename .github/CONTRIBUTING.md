@@ -1,4 +1,4 @@
-# Contributing to ptcompete
+# Contributing to ptcompeteR
 
 Thank you for considering a contribution.
 

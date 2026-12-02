@@ -1,4 +1,4 @@
-url: https://wozniak2.github.io/ptcompete/
+url: https://wozniak2.github.io/pt-competeR/
 template:
   bootstrap: 5
   bslib:
@@ -37,3 +37,21 @@ reference:
   - title: Whole workflow
     contents:
       - pc_run
+  - title: Automatic runs (European cities)
+    contents:
+      - pc_run_city
+      - pc_find_city
+      - pc_osm_download
+      - pc_osm_clip
+      - pc_find_gtfs
+      - pc_pick_date
+      - pc_eurostat_jobs
+      - pc_estimate_jobs
+  - title: Further outputs
+    contents:
+      - pc_accessibility
+      - pc_destinations
+      - pc_lau
+      - pc_unit_summary
+      - pc_city_summary
+      - pc_compare_cities

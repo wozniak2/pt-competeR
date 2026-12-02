@@ -3,7 +3,7 @@
 .RData
 .Ruserdata
 *.Rcheck/
-ptcompete_*.tar.gz
+ptcompeteR_*.tar.gz
 docs/
 inst/doc
 # routing outputs and caches never belong in the repository

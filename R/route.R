@@ -24,8 +24,12 @@ pc_network <- function(dir, pbf, gtfs, memory = "16G", overwrite = FALSE) {
 
 #' Route all origin-destination pairs by car and by public transport
 #'
-#' One r5r search per origin for PT, for a single departure minute
-#' (`time_window = 1`). Car times are by default routed in reverse, from each
+#' PT time is the fastest trip that leaves home within the first `pt_window`
+#' minutes after `departure`, counted from the moment of leaving home, which is
+#' how r5r's detailed itineraries (and the reference study) measure it: a
+#' commuter is assumed to time their departure, not to wait at home. With
+#' `pt_window = 1` the trip leaves exactly at `departure` and includes any wait
+#' for the first service. Car times are by default routed in reverse, from each
 #' destination to all origins, which needs far fewer searches when there are
 #' fewer destinations than origins (car times are treated as symmetric; one-way
 #' streets and turn restrictions make them differ by a minute or so). Origins
@@ -37,6 +41,8 @@ pc_network <- function(dir, pbf, gtfs, memory = "16G", overwrite = FALSE) {
 #' @param departure POSIXct departure time (a weekday covered by all feeds).
 #' @param max_walk_time,max_trip_duration,max_rides PT limits (15 min,
 #'   90 min, 3 boardings in the reference study).
+#' @param pt_window Minutes after `departure` within which the PT trip may
+#'   leave (10, the r5r default for itineraries, in the reference study).
 #' @param max_car_time Car search limit in minutes (free-flow).
 #' @param car_direction `"reverse"` (destinations to origins, fewer searches)
 #'   or `"forward"` (origins to destinations, as in the reference study).
@@ -53,11 +59,14 @@ pc_network <- function(dir, pbf, gtfs, memory = "16G", overwrite = FALSE) {
 #'   `egress_time`, `n_rides`.
 #' @export
 pc_route <- function(network, cells, departure, max_walk_time = 15, max_trip_duration = 90, max_rides = 3,
-                     max_car_time = 90, car_direction = c("reverse", "forward"), breakdown = TRUE,
+                     pt_window = 10L, max_car_time = 90, car_direction = c("reverse", "forward"), breakdown = TRUE,
                      out_dir = NULL, chunk = 500, n_threads = Inf) {
   car_direction <- match.arg(car_direction)
+  pt_window <- max(1L, as.integer(pt_window))
   O <- cells$origins; D <- cells$destinations
   O$id <- as.character(O$id); D$id <- as.character(D$id)
+  # the breakdown returns one row per departure minute: keep chunks small enough for memory
+  if (breakdown && pt_window > 1) chunk <- max(25L, as.integer(chunk / pt_window * 2))
   idx <- split(seq_len(nrow(O)), ceiling(seq_len(nrow(O)) / chunk))
   if (!is.null(out_dir)) dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
   car_ttm <- function(from, to) {
@@ -69,15 +78,15 @@ pc_route <- function(network, cells, departure, max_walk_time = 15, max_trip_dur
   }
   car_all <- NULL
   if (car_direction == "reverse") {
-    fc <- if (!is.null(out_dir)) file.path(out_dir, "car_reverse.csv.gz") else NULL
+    fc <- if (!is.null(out_dir)) file.path(out_dir, "car_reverse.rds") else NULL
     if (!is.null(fc) && file.exists(fc)) {
-      car_all <- data.table::fread(fc)
+      car_all <- data.table::as.data.table(readRDS(fc))
     } else {
       t1 <- Sys.time()
       car_all <- car_ttm(D, O)
       data.table::setnames(car_all, c("from_id", "to_id"), c("to_id", "from_id"))
       car_all[, `:=`(from_id = as.integer(from_id), to_id = as.integer(to_id))]
-      if (!is.null(fc)) data.table::fwrite(car_all, fc)
+      if (!is.null(fc)) saveRDS(car_all, fc)
       message(sprintf("car (reverse, %d searches): %.1f min", nrow(D), as.numeric(difftime(Sys.time(), t1, units = "mins"))))
     }
     data.table::setkeyv(car_all, "from_id")
@@ -85,8 +94,8 @@ pc_route <- function(network, cells, departure, max_walk_time = 15, max_trip_dur
   res <- vector("list", length(idx))
   t0 <- Sys.time()
   for (i in seq_along(idx)) {
-    f <- if (!is.null(out_dir)) file.path(out_dir, sprintf("od_%04d.csv.gz", i)) else NULL
-    if (!is.null(f) && file.exists(f)) { res[[i]] <- data.table::fread(f); next }
+    f <- if (!is.null(out_dir)) file.path(out_dir, sprintf("od_%04d.rds", i)) else NULL
+    if (!is.null(f) && file.exists(f)) { res[[i]] <- data.table::as.data.table(readRDS(f)); next }
     o <- O[idx[[i]], ]
     if (car_direction == "reverse") {
       car <- car_all[list(as.integer(o$id)), nomatch = NULL]
@@ -97,22 +106,22 @@ pc_route <- function(network, cells, departure, max_walk_time = 15, max_trip_dur
     if (breakdown) {
       pt <- data.table::as.data.table(r5r::expanded_travel_time_matrix(
         network, origins = o, destinations = D, mode = c("WALK", "TRANSIT"), departure_datetime = departure,
-        time_window = 1L, breakdown = TRUE, max_walk_time = max_walk_time, max_trip_duration = max_trip_duration,
+        time_window = pt_window, breakdown = TRUE, max_walk_time = max_walk_time, max_trip_duration = max_trip_duration,
         max_rides = max_rides, n_threads = n_threads, progress = FALSE))
       keep <- c("from_id", "to_id", "access_time", "wait_time", "ride_time", "transfer_time", "egress_time", "n_rides", "total_time")
       pt <- pt[, intersect(keep, names(pt)), with = FALSE]
-      pt <- pt[pt[, .I[which.min(total_time)], by = c("from_id", "to_id")]$V1]   # fastest draw
+      pt <- pt[pt[, .I[which.min(total_time)], by = c("from_id", "to_id")]$V1]   # best departure minute
       data.table::setnames(pt, "total_time", "pt_time")
     } else {
       pt <- data.table::as.data.table(r5r::travel_time_matrix(
         network, origins = o, destinations = D, mode = c("WALK", "TRANSIT"), departure_datetime = departure,
-        time_window = 1L, max_walk_time = max_walk_time, max_trip_duration = max_trip_duration,
+        time_window = pt_window, percentiles = 1L, max_walk_time = max_walk_time, max_trip_duration = max_trip_duration,
         max_rides = max_rides, n_threads = n_threads, progress = FALSE))
-      data.table::setnames(pt, "travel_time_p50", "pt_time")
+      data.table::setnames(pt, grep("^travel_time", names(pt), value = TRUE)[1], "pt_time")
     }
     pt[, `:=`(from_id = as.integer(from_id), to_id = as.integer(to_id))]
     x <- merge(car, pt, by = c("from_id", "to_id"), all.x = TRUE)
-    if (!is.null(f)) data.table::fwrite(x, f)
+    if (!is.null(f)) saveRDS(x, f)
     res[[i]] <- x
     el <- as.numeric(difftime(Sys.time(), t0, units = "mins"))
     message(sprintf("chunk %d/%d done, %.1f min elapsed, ~%.0f min left", i, length(idx), el,

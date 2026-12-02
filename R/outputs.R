@@ -1,0 +1,171 @@
+#' Jobs reachable by PT and by car
+#'
+#' Cumulative job accessibility of each origin: the jobs at destinations
+#' reachable within each travel-time threshold by PT and by (peak) car, and
+#' their ratio. Accessibility says how many jobs PT reaches; the PT/car ratio
+#' says how it compares with the car on the same trips; the two together show
+#' where good access still leaves PT uncompetitive.
+#'
+#' @param od Output of [pc_ratio()].
+#' @param cells Output of [pc_cells()].
+#' @param thresholds Travel-time thresholds in minutes.
+#' @return A data.table with one row per origin (`id`) and, for each threshold
+#'   `t`, `jobs_pt_t`, `jobs_car_t` and `acc_ratio_t` (PT jobs / car jobs).
+#' @export
+pc_accessibility <- function(od, cells, thresholds = c(30, 45, 60)) {
+  J <- data.table::data.table(to_id = as.integer(cells$destinations$id), jobs = cells$destinations$jobs)
+  x <- merge(od[, c("from_id", "to_id", "pt_time", "car_time_cal")], J, by = "to_id")
+  out <- data.table::data.table(id = as.integer(cells$origins$id))
+  for (t in thresholds) {
+    a <- x[, list(pt = sum(jobs[!is.na(pt_time) & pt_time <= t]), car = sum(jobs[car_time_cal <= t])), by = "from_id"]
+    data.table::setnames(a, c("from_id", "pt", "car"), c("id", paste0("jobs_pt_", t), paste0("jobs_car_", t)))
+    out <- merge(out, a, by = "id", all.x = TRUE)
+  }
+  for (t in thresholds) {
+    pt <- paste0("jobs_pt_", t); car <- paste0("jobs_car_", t)
+    out[is.na(get(pt)), (pt) := 0]; out[is.na(get(car)), (car) := 0]
+    out[, (paste0("acc_ratio_", t)) := ifelse(get(car) > 0, get(pt) / get(car), NA_real_)]
+  }
+  out
+}
+
+#' Competitiveness seen from the workplaces
+#'
+#' For each destination (workplace cell or block): how many residents of the
+#' region can reach it by car, how many by PT, for how many PT is comparable
+#' with the car (ratio up to `comparable`), and the resident-weighted mean
+#' ratio. Workplaces that PT serves poorly from most of the region stand out.
+#'
+#' @param od Output of [pc_ratio()].
+#' @param cells Output of [pc_cells()].
+#' @param area A [pc_area()] object.
+#' @param comparable Ratio counted as comparable.
+#' @return sf points (area CRS) with `id`, `jobs`, `residents_car`,
+#'   `residents_pt`, `pct_residents_pt`, `pct_residents_comparable`,
+#'   `mean_ratio`.
+#' @export
+pc_destinations <- function(od, cells, area, comparable = 1.5) {
+  P <- data.table::data.table(from_id = as.integer(cells$origins$id), pop = cells$origins$pop)
+  x <- merge(od[, c("from_id", "to_id", "ratio")], P, by = "from_id")
+  d <- x[, list(residents_car = sum(pop), residents_pt = sum(pop[!is.na(ratio)]),
+                residents_comparable = sum(pop[!is.na(ratio) & ratio <= comparable]),
+                mean_ratio = sum((ratio * pop)[!is.na(ratio)]) / sum(pop[!is.na(ratio)])), by = "to_id"]
+  d[, `:=`(pct_residents_pt = 100 * residents_pt / residents_car,
+           pct_residents_comparable = 100 * residents_comparable / residents_car)]
+  D <- data.table::data.table(to_id = as.integer(cells$destinations$id), jobs = cells$destinations$jobs,
+                              x = cells$destinations$x, y = cells$destinations$y)
+  d <- merge(D, d, by = "to_id", all.x = TRUE)
+  data.table::setnames(d, "to_id", "id")
+  sf::st_as_sf(as.data.frame(d), coords = c("x", "y"), crs = area$crs, remove = FALSE)
+}
+utils::globalVariables(c("residents_pt", "residents_car", "residents_comparable"))
+
+#' Municipal boundaries of the region (Eurostat LAU 2021)
+#'
+#' Local administrative units (municipalities) whose interior point lies in
+#' the region, from the Eurostat GISCO LAU 2021 file (downloaded once, 65 MB,
+#' all of Europe), with their 2021 population.
+#'
+#' @param area A [pc_area()] object.
+#' @param cache_dir Cache folder.
+#' @return sf polygons (area CRS) with `LAU_ID`, `LAU_NAME`, `POP_2021`,
+#'   `AREA_KM2`.
+#' @export
+pc_lau <- function(area, cache_dir = "ptcompeteR_cache") {
+  dir <- file.path(cache_dir, "eurostat"); dir.create(dir, showWarnings = FALSE, recursive = TRUE)
+  f <- file.path(dir, "LAU_RG_01M_2021_4326.gpkg")
+  if (!file.exists(f)) {
+    op <- options(timeout = max(1800, getOption("timeout"))); on.exit(options(op))
+    utils::download.file("https://gisco-services.ec.europa.eu/distribution/v2/lau/gpkg/LAU_RG_01M_2021_4326.gpkg",
+                         f, mode = "wb", quiet = TRUE)
+  }
+  bb <- sf::st_as_text(sf::st_as_sfc(sf::st_bbox(sf::st_transform(area$region, 4326))))
+  u <- sf::st_read(f, wkt_filter = bb, quiet = TRUE)
+  u <- sf::st_transform(u, area$crs)
+  u <- sf::st_make_valid(u)
+  inside <- lengths(sf::st_intersects(suppressWarnings(sf::st_point_on_surface(u)), area$region)) > 0
+  u[inside, c("LAU_ID", "LAU_NAME", "POP_2021", "AREA_KM2")]
+}
+
+#' Summary per municipality (or any set of areas)
+#'
+#' Aggregates the origins of [pc_typology()] to areal units: residents
+#' covered, the resident-weighted mean PT/car ratio, the share of residents
+#' without any PT itinerary, and the share of residents in each priority class.
+#'
+#' @param origins Output of [pc_typology()].
+#' @param units sf polygons, e.g. from [pc_lau()].
+#' @param name_col Column with the unit name.
+#' @return `units` with `origins`, `residents`, `mean_ratio`, `pct_no_pt`,
+#'   `pct_high_priority` and one `pct_` column per priority class.
+#' @export
+pc_unit_summary <- function(origins, units, name_col = "LAU_NAME") {
+  units <- sf::st_transform(units, sf::st_crs(origins))
+  j <- sf::st_intersects(origins, units)
+  o <- sf::st_drop_geometry(origins)
+  o$unit <- vapply(j, function(v) if (length(v)) v[1] else NA_integer_, integer(1))
+  o <- o[!is.na(o$unit), ]
+  cls <- levels(origins$priority)
+  agg <- do.call(rbind, lapply(split(o, o$unit), function(z) {
+    w <- z$pop; r <- !z$no_pt
+    pr <- as.character(z$priority)
+    d <- data.frame(unit = z$unit[1], origins = nrow(z), residents = round(sum(w)),
+                    mean_ratio = if (any(r)) sum(z$ratio[r] * w[r]) / sum(w[r]) else NA_real_,
+                    pct_no_pt = 100 * sum(w[z$no_pt]) / sum(w),
+                    pct_high_priority = 100 * sum(w[pr %in% cls[1:2]], na.rm = TRUE) / sum(w))
+    for (k in cls[1:4]) d[[paste0("pct_", gsub("[^a-z]+", "_", tolower(k)))]] <- 100 * sum(w[pr %in% k], na.rm = TRUE) / sum(w)
+    d
+  }))
+  units$unit <- seq_len(nrow(units))
+  out <- merge(units, agg, by = "unit", all.x = TRUE)
+  out$unit <- NULL
+  out[order(-out$pct_high_priority), ]
+}
+
+#' One-row summary of a city run
+#'
+#' Headline indicators for comparing cities: size, coverage, median times and
+#' ratio, shares of pairs by class, resident-weighted origin ratio, share of
+#' residents without PT and in the high-priority classes, spatial
+#' clustering, and job accessibility by PT relative to car.
+#'
+#' @param res Output of [pc_run()] or [pc_run_city()].
+#' @param name City name.
+#' @return A one-row data.frame. Bind several with `rbind()` (or use
+#'   [pc_compare_cities()]).
+#' @export
+pc_city_summary <- function(res, name = attr(res$area, "name")) {
+  if (is.null(name)) name <- NA_character_
+  od <- res$od; o <- res$origins; k <- res$cells$kept
+  ps <- pc_pair_summary(od)
+  w <- o$pop; r <- !o$no_pt
+  pr <- as.character(o$priority)
+  hp <- levels(o$priority)[1:2]
+  acc <- if (!is.null(o$acc_ratio_60)) stats::weighted.mean(o$acc_ratio_60, w, na.rm = TRUE) else NA_real_
+  data.frame(
+    city = name,
+    date = if (!is.null(res$departure)) format(as.Date(res$departure)) else NA_character_,
+    region_km2 = round(as.numeric(sf::st_area(res$area$region)) / 1e6),
+    core_km2 = round(as.numeric(sf::st_area(res$area$core)) / 1e6),
+    origins = k$origins, destinations = k$destinations, pairs = k$pairs,
+    pct_residents_kept = round(k$pop_kept_pct, 1),
+    median_pt_min = round(attr(ps, "median_pt_min"), 1), median_car_min = round(attr(ps, "median_car_min"), 1),
+    median_ratio = round(stats::median(od$ratio, na.rm = TRUE), 2),
+    pct_pairs_comparable = round(sum(ps$pct_of_pt_pairs[1:2]), 1),
+    pct_pairs_severe = round(ps$pct_of_pt_pairs[4], 1),
+    pct_pairs_no_pt = round(ps$pct_of_all_pairs[5], 1),
+    mean_origin_ratio = round(sum(o$ratio[r] * w[r]) / sum(w[r]), 2),
+    pct_residents_no_pt = round(100 * sum(w[o$no_pt]) / sum(w), 1),
+    pct_residents_high_priority = round(100 * sum(w[pr %in% hp]) / sum(w), 1),
+    morans_i = round(unname(attr(o, "moran")$estimate[1]), 3),
+    jobs_pt_vs_car_60min = round(acc, 3)
+  )
+}
+
+#' Compare cities
+#' @param runs A named list of [pc_run()] / [pc_run_city()] results.
+#' @return A data.frame with one row per city (see [pc_city_summary()]).
+#' @export
+pc_compare_cities <- function(runs) {
+  do.call(rbind, Map(function(r, n) pc_city_summary(r, n), runs, names(runs)))
+}

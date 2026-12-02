@@ -9,8 +9,8 @@ test_that("GHSL tile and UTM zone are found", {
 
 test_that("OSM other_tags are parsed", {
   tags <- c('"shop"=>"bakery","building:levels"=>"3"', NA, '"amenity"=>"school"')
-  expect_equal(ptcompete:::pc_tag(tags, "shop"), c("bakery", NA, NA))
-  expect_equal(ptcompete:::pc_tag(tags, "building:levels"), c("3", NA, NA))
+  expect_equal(ptcompeteR:::pc_tag(tags, "shop"), c("bakery", NA, NA))
+  expect_equal(ptcompeteR:::pc_tag(tags, "building:levels"), c("3", NA, NA))
 })
 
 test_that("GTFS services on a date follow calendar and exceptions", {
@@ -18,8 +18,8 @@ test_that("GTFS services on a date follow calendar and exceptions", {
                                 wednesday = c("1", "0"), thursday = c("1", "0"), friday = c("1", "0"),
                                 saturday = c("0", "1"), sunday = c("0", "1"), start_date = "20251101", end_date = "20251231")
   cd <- data.table::data.table(service_id = c("wk", "extra"), date = "20251127", exception_type = c("2", "1"))
-  expect_setequal(ptcompete:::pc_active_services(cal, cd, as.Date("2025-11-27")), "extra")
-  expect_setequal(ptcompete:::pc_active_services(cal, NULL, as.Date("2025-11-29")), "we")
+  expect_setequal(ptcompeteR:::pc_active_services(cal, cd, as.Date("2025-11-27")), "extra")
+  expect_setequal(ptcompeteR:::pc_active_services(cal, NULL, as.Date("2025-11-29")), "we")
 })
 
 test_that("cells apply cutoffs and aggregate destinations", {

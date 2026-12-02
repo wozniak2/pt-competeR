@@ -1,0 +1,571 @@
+#' Find a city's core boundary and commuting region automatically
+#'
+#' **European cities** (EU, EFTA and candidate countries, about 700 cities):
+#' the core is the city and the region its Functional Urban Area (FUA) from
+#' the Eurostat Urban Audit 2021. Both are made of municipalities, and the FUA
+#' is the city plus every municipality where at least 15% of employed
+#' residents commute to it, measured from census data. For Poznan the
+#' Eurostat FUA covers 96% of the 25-municipality region of the reference
+#' study (overlap 0.87).
+#'
+#' **Elsewhere** (fallback): the core is the city's administrative boundary
+#' from OpenStreetMap (Nominatim) and the region the GHSL Functional Urban
+#' Area that contains it (modelled, about 9,000 cities worldwide), or the core
+#' plus `fallback_buffer_km` if there is none.
+#'
+#' For a boundary you trust more (an official metropolitan area), build the
+#' area yourself with [pc_area()].
+#'
+#' @param city City name (accents optional), e.g. `"Poznan"`, `"Leipzig"`.
+#' @param country Optional country name (English) to disambiguate.
+#' @param cache_dir Folder for the boundary files (downloaded once).
+#' @param source `"auto"` (Eurostat, then GHSL), `"eurostat"` or `"ghsl"`.
+#' @param fallback_buffer_km Buffer around the core when no FUA is found.
+#' @return A [pc_area()] object with attributes `fua` (source, name, area),
+#'   `country_code` (ISO 3166-1 alpha-2) and `name`.
+#' @export
+pc_find_city <- function(city, country = NULL, cache_dir = "ptcompeteR_cache", source = c("auto", "eurostat", "ghsl"),
+                         fallback_buffer_km = 20) {
+  source <- match.arg(source)
+  if (source != "ghsl") {
+    a <- pc_find_city_eurostat(city, country, cache_dir)
+    if (!is.null(a)) return(a)
+    if (source == "eurostat") stop("'", city, "' is not an Urban Audit city; try source = 'ghsl'")
+    message("'", city, "' is not in the Eurostat Urban Audit; using OpenStreetMap + GHSL")
+  }
+  q <- paste(c(city, country), collapse = ", ")
+  b <- pc_nominatim(q)
+  core <- b$geometry
+  fua <- pc_fua(cache_dir)
+  cen <- sf::st_transform(sf::st_point_on_surface(sf::st_geometry(sf::st_transform(core, 3857))), sf::st_crs(fua))
+  hit <- which(lengths(sf::st_intersects(fua, cen)) > 0)
+  if (length(hit)) {
+    region <- fua[hit[1], ]
+    info <- data.frame(source = "GHSL", name = region$eFUA_name, country = region$Cntry_name, area_km2 = region$FUA_area,
+                       pop_2015 = round(region$FUA_p_2015))
+    message(sprintf("core: %s | region: FUA '%s' (%s), %s km2, %s residents (2015)",
+                    b$name, info$name, info$country, format(info$area_km2, big.mark = ","),
+                    format(info$pop_2015, big.mark = ",")))
+  } else {
+    region <- sf::st_buffer(sf::st_transform(core, pc_utm_crs(core)), fallback_buffer_km * 1000)
+    info <- NULL
+    message("no Functional Urban Area found; region = core + ", fallback_buffer_km, " km")
+  }
+  a <- pc_area(core, region)
+  attr(a, "fua") <- info
+  attr(a, "query") <- q
+  attr(a, "country_code") <- b$country_code
+  attr(a, "name") <- city
+  a
+}
+
+# Eurostat Urban Audit 2021: city (category C) and its FUA; NULL if the city is not listed
+pc_find_city_eurostat <- function(city, country, cache_dir) {
+  dir <- file.path(cache_dir, "eurostat"); dir.create(dir, showWarnings = FALSE, recursive = TRUE)
+  get <- function(f) {
+    p <- file.path(dir, f)
+    if (!file.exists(p)) utils::download.file(paste0("https://gisco-services.ec.europa.eu/distribution/v2/urau/gpkg/", f),
+                                              p, mode = "wb", quiet = TRUE)
+    sf::st_read(p, quiet = TRUE)
+  }
+  cities <- get("URAU_RG_100K_2021_4326_CITIES.gpkg")
+  norm <- function(x) tolower(gsub("[^A-Za-z ]", "", iconv(x, "UTF-8", "ASCII//TRANSLIT")))
+  cand <- cities[cities$URAU_CATG == "C", ]
+  if (!is.null(country)) cand <- cand[which(norm(cand$SHRT_ENGL) == norm(country) | cand$CNTR_CODE == toupper(country)), ]
+  hit <- cand[which(norm(cand$URAU_NAME) == norm(city)), ]
+  if (!nrow(hit)) hit <- cand[which(startsWith(norm(cand$URAU_NAME), norm(city))), ]
+  if (!nrow(hit)) return(NULL)
+  if (nrow(hit) > 1) {
+    message("several Urban Audit cities match '", city, "': ", paste(hit$URAU_NAME, hit$CNTR_CODE, collapse = "; "),
+            " - using the first; pass `country` to choose")
+    hit <- hit[1, ]
+  }
+  fuas <- get("URAU_RG_100K_2021_4326_FUA.gpkg")
+  f <- fuas[fuas$URAU_CODE %in% hit$FUA_CODE, ]
+  cc <- c(EL = "GR", UK = "GB")[hit$CNTR_CODE]; cc <- if (is.na(cc)) hit$CNTR_CODE else unname(cc)
+  if (!nrow(f)) {
+    message("no FUA for ", hit$URAU_NAME, "; region = city + 20 km")
+    region <- sf::st_buffer(sf::st_transform(hit, pc_utm_crs(hit)), 20000)
+    info <- NULL
+  } else {
+    region <- f
+    info <- data.frame(source = "Eurostat Urban Audit 2021", name = f$URAU_NAME, country = hit$SHRT_ENGL,
+                       area_km2 = round(f$AREA_SQM), city_km2 = round(hit$AREA_SQM))
+    message(sprintf("core: %s (%s, %s km2) | region: %s, %s km2 (Eurostat)", hit$URAU_NAME, hit$SHRT_ENGL,
+                    format(round(hit$AREA_SQM), big.mark = ","), f$URAU_NAME, format(round(f$AREA_SQM), big.mark = ",")))
+  }
+  # project before union: these boundaries are not always valid on the sphere
+  old <- suppressMessages(sf::sf_use_s2(FALSE)); on.exit(suppressMessages(sf::sf_use_s2(old)))
+  a <- pc_area(hit, region)
+  attr(a, "fua") <- info
+  attr(a, "query") <- paste(c(city, country), collapse = ", ")
+  attr(a, "country_code") <- cc
+  attr(a, "name") <- hit$URAU_NAME
+  attr(a, "urau_code") <- hit$URAU_CODE
+  a
+}
+
+#' Jobs in a European city from the Eurostat Urban Audit
+#'
+#' Latest value of "total employment/jobs (workplace based)" (`urb_clma`,
+#' indicator `EC2020V`) for an Urban Audit city.
+#'
+#' @param urau_code Urban Audit city code, e.g. `"PL005C"` (set by
+#'   [pc_find_city()] as attribute `urau_code`).
+#' @return Number of jobs with attribute `year`, or `NULL` if not available.
+#' @export
+pc_eurostat_jobs <- function(urau_code) {
+  r <- tryCatch(httr::GET("https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/urb_clma",
+                          query = list(cities = urau_code, indic_ur = "EC2020V", format = "JSON", lang = "EN")),
+                error = function(e) NULL)
+  if (is.null(r) || httr::status_code(r) != 200) return(NULL)
+  js <- jsonlite::fromJSON(httr::content(r, as = "text", encoding = "UTF-8"), simplifyVector = FALSE)
+  if (!length(js$value)) return(NULL)
+  i <- max(as.integer(names(js$value)))
+  years <- js$dimension$time$category$index
+  yr <- names(years)[unlist(years) == i]
+  structure(round(js$value[[as.character(i)]]), year = yr)
+}
+
+# Nominatim search: administrative boundary polygon and ISO country code of the best match
+pc_nominatim <- function(q) {
+  r <- httr::GET("https://nominatim.openstreetmap.org/search",
+                 query = list(q = q, format = "jsonv2", polygon_geojson = 1, addressdetails = 1, limit = 10),
+                 httr::user_agent("ptcompeteR R package (https://github.com/wozniak2/pt-competeR)"))
+  httr::stop_for_status(r)
+  js <- jsonlite::fromJSON(httr::content(r, as = "text", encoding = "UTF-8"), simplifyVector = FALSE)
+  ok <- vapply(js, function(x) x$geojson$type %in% c("Polygon", "MultiPolygon"), logical(1))
+  js <- js[ok]
+  if (!length(js)) stop("OpenStreetMap has no boundary polygon for '", q, "'")
+  type <- vapply(js, function(x) if (is.null(x$addresstype)) "" else x$addresstype, character(1))
+  pick <- which(type %in% c("city", "town", "municipality"))
+  x <- js[[if (length(pick)) pick[1] else 1]]
+  g <- sf::st_read(jsonlite::toJSON(x$geojson, auto_unbox = TRUE, digits = NA), quiet = TRUE)
+  list(geometry = sf::st_make_valid(sf::st_geometry(g)), name = x$display_name,
+       country_code = toupper(x$address$country_code))
+}
+
+# GHSL Functional Urban Areas (global, Mollweide)
+pc_fua <- function(cache_dir) {
+  dir <- file.path(cache_dir, "ghs")
+  dir.create(dir, showWarnings = FALSE, recursive = TRUE)
+  gp <- file.path(dir, "GHS_FUA_UCDB2015_GLOBE_R2019A_54009_1K_V1_0.gpkg")
+  if (!file.exists(gp)) {
+    url <- paste0("https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/GHSL/GHS_FUA_UCDB2015_GLOBE_R2019A/V1-0/",
+                  "GHS_FUA_UCDB2015_GLOBE_R2019A_54009_1K_V1_0.zip")
+    zf <- tempfile(fileext = ".zip")
+    utils::download.file(url, zf, mode = "wb", quiet = TRUE)
+    utils::unzip(zf, files = basename(gp), exdir = dir)
+    unlink(zf)
+  }
+  sf::st_read(gp, quiet = TRUE)
+}
+
+#' Download the OpenStreetMap extract covering the region
+#'
+#' Two ways to cover the region are compared and the smaller download is
+#' taken: the smallest Geofabrik extract that contains the whole region, or
+#' the set of smaller extracts (states, provinces) that together cover it. A
+#' set of extracts is clipped and merged with osmium, so a city on a state
+#' border (Leipzig: Saxony + Saxony-Anhalt) does not need a whole-country file.
+#'
+#' @param area A [pc_area()] object.
+#' @param cache_dir Cache folder.
+#' @param max_gb Largest total download accepted.
+#' @return Path to the `.osm.pbf` file, clipped to the region when osmium is
+#'   available (see [pc_osm_clip()]).
+#' @export
+pc_osm_download <- function(area, cache_dir = "ptcompeteR_cache", max_gb = 2) {
+  dir <- file.path(cache_dir, "osm"); dir.create(dir, showWarnings = FALSE, recursive = TRUE)
+  reg <- sf::st_transform(sf::st_sf(geometry = area$region), 4326)
+  m <- osmextract::oe_match(reg, provider = "geofabrik", quiet = TRUE)
+  parts <- pc_geofabrik_cover(reg)
+  op <- options(timeout = max(3600, getOption("timeout"))); on.exit(options(op))
+  get <- function(url, size) {
+    f <- file.path(dir, paste0("geofabrik_", basename(url)))
+    if (!file.exists(f)) {
+      message(sprintf("downloading %s (%.0f MB)", url, size / 1e6))
+      utils::download.file(url, f, mode = "wb", quiet = TRUE)
+    }
+    f
+  }
+  osmium <- pc_osmium()
+  if (!is.null(parts) && nrow(parts) > 1 && nzchar(osmium) && sum(parts$pbf_file_size) < m$file_size) {
+    if (sum(parts$pbf_file_size) > max_gb * 1e9) stop("the OSM extracts covering the region exceed max_gb")
+    out <- file.path(dir, sprintf("clip_%s.osm.pbf", pc_key(paste(parts$id, collapse = "+"), area)))
+    if (file.exists(out)) return(out)
+    message("region spans ", nrow(parts), " Geofabrik extracts: ", paste(parts$id, collapse = ", "))
+    clips <- vapply(seq_len(nrow(parts)), function(i) pc_osm_clip(get(parts$pbf[i], parts$pbf_file_size[i]), area, dir),
+                    character(1))
+    st <- system2(osmium, c("merge", "--overwrite", "-o", shQuote(out), shQuote(clips)), stdout = FALSE, stderr = FALSE)
+    if (st != 0 || !file.exists(out)) stop("osmium merge failed")
+    message(sprintf("OSM merged and clipped: %.0f MB", file.size(out) / 1e6))
+    return(out)
+  }
+  if (m$file_size > max_gb * 1e9) {
+    stop(sprintf("the smallest Geofabrik extract covering the region is %s (%.1f GB); ", basename(m$url), m$file_size / 1e9),
+         if (!nzchar(osmium)) "install osmium (see pc_osm_clip()) to combine smaller extracts, " else "",
+         "pass a smaller file as `pbf`, or raise `max_gb`")
+  }
+  pc_osm_clip(get(m$url, m$file_size), area, dir)
+}
+
+# smallest set of Geofabrik extracts at one level that covers the region (NULL if none)
+pc_geofabrik_cover <- function(reg) {
+  z <- osmextract::geofabrik_zones
+  z <- z[!is.na(z$pbf) & !is.na(z$pbf_file_size), ]
+  old <- suppressMessages(sf::sf_use_s2(FALSE)); on.exit(suppressMessages(sf::sf_use_s2(old)))
+  suppressWarnings(suppressMessages({
+    r <- sf::st_union(sf::st_geometry(reg))
+    ar <- as.numeric(sf::st_area(r))
+    hit <- z[lengths(sf::st_intersects(z, r)) > 0, ]
+    for (lv in sort(unique(hit$level), decreasing = TRUE)) {
+      s <- hit[hit$level == lv, ]
+      share <- as.numeric(sf::st_area(sf::st_intersection(sf::st_geometry(s), r))) / ar
+      s <- s[order(-share), ]
+      # greedy: add zones by the share of the region they cover until it is covered
+      # (Geofabrik outlines are buffered across borders, so neighbours overlap slightly)
+      for (k in seq_len(nrow(s))) {
+        cov <- as.numeric(sf::st_area(sf::st_intersection(sf::st_union(sf::st_geometry(s[1:k, ])), r))) / ar
+        if (cov > 0.995) return(sf::st_drop_geometry(s[1:k, ])[, c("id", "pbf", "pbf_file_size")])
+      }
+    }
+  }))
+  NULL
+}
+
+# path of the osmium executable ("" if not found)
+pc_osmium <- function() {
+  o <- Sys.getenv("PTCOMPETER_OSMIUM", unset = Sys.which("osmium"))
+  if (nzchar(o) && file.exists(o)) o else ""
+}
+
+#' Clip an OSM extract to the region
+#'
+#' Cuts the `.pbf` to the region's bounding box (plus `buffer_km`) with the
+#' osmium command-line tool, keeping complete ways, so that the r5r network
+#' and the OSM layers are built from the region only. osmium is found through
+#' the `PTCOMPETER_OSMIUM` environment variable or the `PATH` (install it e.g.
+#' with `conda install -c conda-forge osmium-tool`). Without osmium the
+#' unclipped file is returned with a warning; everything still works, only
+#' slower and with more memory.
+#'
+#' @param pbf Path to an `.osm.pbf` file.
+#' @param area A [pc_area()] object.
+#' @param dir Output folder.
+#' @param buffer_km Buffer around the region (keeps roads just outside it).
+#' @return Path to the clipped (or original) `.pbf`.
+#' @export
+pc_osm_clip <- function(pbf, area, dir = dirname(pbf), buffer_km = 5) {
+  out <- file.path(dir, sprintf("clip_%s.osm.pbf", pc_key(pbf, area)))
+  if (file.exists(out)) return(out)
+  osmium <- pc_osmium()
+  if (!nzchar(osmium)) {
+    warning("osmium not found: the OSM extract is used unclipped (slower network build); ",
+            "set PTCOMPETER_OSMIUM to the osmium executable to clip it")
+    return(pbf)
+  }
+  bb <- pc_bbox_ll(area, buffer = buffer_km * 1000)
+  st <- system2(osmium, c("extract", "-b", paste(round(bb, 5), collapse = ","), "-s", "complete_ways",
+                          "--overwrite", "-o", shQuote(out), shQuote(pbf)), stdout = FALSE, stderr = FALSE)
+  if (st != 0 || !file.exists(out)) { warning("osmium extract failed; using the unclipped file"); return(pbf) }
+  message(sprintf("OSM clipped to the region: %.0f MB -> %.0f MB", file.size(pbf) / 1e6, file.size(out) / 1e6))
+  out
+}
+
+#' Find and download the GTFS feeds serving the region
+#'
+#' Searches the Mobility Database catalogue for GTFS feeds of the city's
+#' country whose coverage overlaps the region, skips deprecated and inactive
+#' feeds and feeds covering a very large area (whole-country aggregates of big
+#' countries, continental coaches), downloads the latest version of the rest,
+#' and keeps those with at least `min_stops` stops inside the region and at
+#' least `min_share` of the stops of the best-covering feed. Feeds much larger
+#' than the region (national feeds) are clipped to the trips that serve the
+#' region (trips with a stop in the region are kept whole), so r5r does not load a whole country's timetable.
+#'
+#' @param area A [pc_area()] object (from [pc_find_city()], which sets the
+#'   country code).
+#' @param cache_dir Cache folder.
+#' @param countries ISO 3166-1 alpha-2 codes of the feeds considered (default:
+#'   the city's country; add neighbours for border regions).
+#' @param max_feed_area Largest feed bounding box kept, in square degrees.
+#' @param min_stops,min_share Minimum stops inside the region, absolute and as
+#'   a share of the best-covering feed.
+#' @param min_core_density If the kept feeds have fewer stops per km2 in the
+#'   core city than this, the city's own transit is missing (for example a
+#'   regional feed is no longer published) and national feeds of the country
+#'   (up to 5,000 square degrees) are added and clipped.
+#' @param exclude Optional Mobility Database ids to skip.
+#' @param max_age_days Re-download cached feeds older than this.
+#' @return A data.frame of kept feeds with `id`, `provider`, `stops_in_region`,
+#'   service period `from`/`to` and `path` (clipped where needed).
+#' @details Feeds are downloaded from the publisher's own link where it is
+#'   open (the current timetable), else from the catalogue's copy. Feeds that
+#'   never run at the same time as the main feed (the one with most stops in
+#'   the region) are dropped.
+#' @export
+pc_find_gtfs <- function(area, cache_dir = "ptcompeteR_cache", countries = attr(area, "country_code"),
+                         max_feed_area = 500, min_stops = 10, min_share = 0.02, min_core_density = 2,
+                         exclude = NULL, max_age_days = 14) {
+  dir <- file.path(cache_dir, "gtfs"); dir.create(dir, showWarnings = FALSE, recursive = TRUE)
+  cat_f <- file.path(dir, "mobility_database_sources.csv")
+  if (!file.exists(cat_f) || difftime(Sys.time(), file.mtime(cat_f), units = "days") > 7) {
+    utils::download.file("https://storage.googleapis.com/storage/v1/b/mdb-csv/o/sources.csv?alt=media",
+                         cat_f, mode = "wb", quiet = TRUE)
+  }
+  m <- data.table::fread(cat_f, encoding = "UTF-8")
+  bb <- pc_bbox_ll(area)
+  m <- m[m$data_type == "gtfs" & !m$status %in% c("deprecated", "inactive") & nzchar(m$urls.latest) &
+           m$location.bounding_box.minimum_longitude <= bb[3] & m$location.bounding_box.maximum_longitude >= bb[1] &
+           m$location.bounding_box.minimum_latitude <= bb[4] & m$location.bounding_box.maximum_latitude >= bb[2]]
+  m[, feed_area := (location.bounding_box.maximum_longitude - location.bounding_box.minimum_longitude) *
+                   (location.bounding_box.maximum_latitude - location.bounding_box.minimum_latitude)]
+  m <- m[!mdb_source_id %in% exclude]
+  if (!is.null(countries)) m <- m[location.country_code %in% countries]
+  reg <- sf::st_transform(area$region, 4326)
+  core <- sf::st_transform(area$core, 4326)
+  core_km2 <- as.numeric(sf::st_area(area$core)) / 1e6
+  reg_area <- (bb[3] - bb[1]) * (bb[4] - bb[2])
+  op <- options(timeout = max(1800, getOption("timeout"))); on.exit(options(op))
+  dl <- function(url, f) {
+    ok <- tryCatch({ utils::download.file(url, f, mode = "wb", quiet = TRUE); TRUE },
+                   error = function(e) FALSE, warning = function(w) FALSE)
+    ok <- ok && file.exists(f) && tryCatch(length(utils::unzip(f, list = TRUE)$Name) > 0, error = function(e) FALSE)
+    if (!ok) unlink(f)
+    ok
+  }
+  scan <- function(mm) {
+    out <- list()
+    for (i in seq_len(nrow(mm))) {
+      f <- file.path(dir, sprintf("mdb_%s.zip", mm$mdb_source_id[i]))
+      if (file.exists(f) && difftime(Sys.time(), file.mtime(f), units = "days") > max_age_days) unlink(f)
+      if (!file.exists(f)) {
+        message("downloading GTFS: ", substr(mm$provider[i], 1, 70))
+        # the publisher's own link serves the current timetable; the catalogue's copy can be months old
+        direct <- mm$urls.direct_download[i]
+        open <- is.na(mm$urls.authentication_type[i]) || mm$urls.authentication_type[i] %in% c(0, "0", "")
+        ok <- nzchar(direct) && open && dl(direct, f)
+        if (!ok && !dl(mm$urls.latest[i], f)) { message("  not available: ", mm$provider[i]); next }
+      }
+      st <- tryCatch(pc_gtfs_read(f, "stops", select = list(stops = c("stop_lat", "stop_lon")))$stops, error = function(e) NULL)
+      if (is.null(st) || !nrow(st)) next
+      st <- st[!is.na(suppressWarnings(as.numeric(st$stop_lon)))]
+      p <- sf::st_as_sf(st, coords = c("stop_lon", "stop_lat"), crs = 4326)
+      inside <- lengths(sf::st_intersects(p, reg)) > 0
+      n <- sum(inside)
+      n_core <- sum(lengths(sf::st_intersects(p[inside, ], core)) > 0)
+      # signature of the stops in the region, to drop catalogue entries pointing to the same data
+      sig <- if (n) unname(tools::md5sum(textConnection_file(sort(paste(st$stop_lat[inside], st$stop_lon[inside]))))) else ""
+      out[[length(out) + 1]] <- data.frame(id = mm$mdb_source_id[i], provider = mm$provider[i], stops_in_region = n,
+                                           stops_in_core = n_core, feed_area = mm$feed_area[i], path = f, sig = sig)
+    }
+    do.call(rbind, out)
+  }
+  small <- m[feed_area <= max_feed_area]
+  if (!nrow(m)) stop("no GTFS feed in the Mobility Database covers this region; pass gtfs files yourself")
+  res <- if (nrow(small)) scan(small) else NULL
+  # the core city's own transit must be there: if regional feeds leave it nearly empty, add national feeds
+  if (is.null(res) || sum(res$stops_in_core) < min_core_density * core_km2) {
+    big_feeds <- m[feed_area > max_feed_area & feed_area <= 5000]
+    if (nrow(big_feeds)) {
+      message(sprintf("regional feeds have %d stops in the core city (%.0f km2); adding national feeds",
+                      if (is.null(res)) 0L else sum(res$stops_in_core), core_km2))
+      res <- rbind(res, scan(big_feeds))
+    }
+  }
+  if (is.null(res) || !nrow(res)) stop("no usable GTFS feed found for this region; pass gtfs files yourself")
+  res <- res[res$stops_in_region >= max(min_stops, min_share * max(res$stops_in_region)), ]
+  dup <- duplicated(res$sig)
+  if (any(dup)) message("dropped duplicate feed(s): ", paste(res$provider[dup], collapse = ", "))
+  res <- res[!dup, ]
+  res$sig <- NULL
+  if (!nrow(res)) stop("no downloaded feed has ", min_stops, " stops in the region")
+  # service period of each feed; drop feeds that never run at the same time as the main (largest) feed
+  rg <- t(vapply(res$path, pc_gtfs_range, numeric(2)))
+  res$from <- as.Date(rg[, 1], origin = "1970-01-01"); res$to <- as.Date(rg[, 2], origin = "1970-01-01")
+  main <- which.max(res$stops_in_region)
+  keep <- !is.na(res$from) & res$from <= res$to[main] & res$to >= res$from[main]
+  if (any(!keep)) message("dropped feed(s) not running when ", res$provider[main], " runs: ",
+                          paste(sprintf("%s (%s to %s)", res$provider[!keep], res$from[!keep], res$to[!keep]), collapse = ", "))
+  res <- res[keep, ]
+  big <- res$feed_area > 10 * reg_area
+  for (i in which(big)) res$path[i] <- pc_gtfs_clip(res$path[i], area, dir)
+  message("GTFS feeds kept:\n", paste(sprintf("  %s (%d stops in region, %s to %s%s)", res$provider, res$stops_in_region,
+                                              res$from, res$to, ifelse(big, ", clipped", "")), collapse = "\n"))
+  res
+}
+
+# first and last service day of a feed (calendar + added calendar_dates), as numeric Dates
+pc_gtfs_range <- function(path) {
+  t <- tryCatch(pc_gtfs_read(path, c("calendar", "calendar_dates")), error = function(e) NULL)
+  d <- function(x) as.numeric(as.Date(as.character(x), "%Y%m%d"))
+  r <- c(NA_real_, NA_real_)
+  if (!is.null(t$calendar) && nrow(t$calendar)) r <- range(c(r, d(t$calendar$start_date), d(t$calendar$end_date)), na.rm = TRUE)
+  if (!is.null(t$calendar_dates) && nrow(t$calendar_dates)) {
+    a <- d(t$calendar_dates$date[t$calendar_dates$exception_type == "1"])
+    if (length(a)) r <- range(c(r, a), na.rm = TRUE)
+  }
+  if (all(is.infinite(r))) r <- c(NA_real_, NA_real_)
+  r
+}
+
+# write lines to a temporary file and return its path (for md5 signatures)
+textConnection_file <- function(x) {
+  f <- tempfile(); writeLines(x, f); f
+}
+
+# keep only the trips of a large feed that serve the region (+10 km)
+# Lean clip with data.table: trips with at least one stop in the region (+10 km) are kept whole,
+# with their stops, routes, agencies and services; shapes are dropped (r5r does not need them).
+pc_gtfs_clip <- function(path, area, dir) {
+  out <- file.path(dir, sprintf("clip_%s.zip", pc_key(path, area)))
+  if (file.exists(out)) return(out)
+  src <- tempfile("gtfs"); dir.create(src); on.exit(unlink(src, recursive = TRUE))
+  utils::unzip(path, exdir = src, junkpaths = TRUE)
+  rd <- function(t) { f <- file.path(src, paste0(t, ".txt")); if (file.exists(f)) data.table::fread(f, colClasses = "character", encoding = "UTF-8") else NULL }
+  wr <- function(x, t) if (!is.null(x)) data.table::fwrite(x, file.path(src, paste0(t, ".txt")))
+  stops <- rd("stops")
+  reg <- sf::st_transform(sf::st_buffer(area$region, 10000), 4326)
+  ok <- !is.na(suppressWarnings(as.numeric(stops$stop_lon)))
+  p <- sf::st_as_sf(stops[ok], coords = c("stop_lon", "stop_lat"), crs = 4326, remove = FALSE)
+  in_ids <- p$stop_id[lengths(sf::st_intersects(p, reg)) > 0]
+  stf <- file.path(src, "stop_times.txt")
+  keep_cols <- intersect(c("trip_id", "arrival_time", "departure_time", "stop_id", "stop_sequence", "pickup_type",
+                           "drop_off_type", "timepoint"), names(data.table::fread(stf, nrows = 0)))
+  st <- data.table::fread(stf, select = keep_cols, colClasses = "character", encoding = "UTF-8")
+  trips_in <- unique(st$trip_id[st$stop_id %in% in_ids])
+  st <- st[trip_id %in% trips_in]
+  trips <- rd("trips"); trips <- trips[trip_id %in% trips_in]
+  if ("shape_id" %in% names(trips)) trips[, shape_id := ""]
+  used <- unique(st$stop_id)
+  if ("parent_station" %in% names(stops)) used <- union(used, stops$parent_station[stops$stop_id %in% used])
+  stops <- stops[stop_id %in% used]
+  routes <- rd("routes"); routes <- routes[route_id %in% trips$route_id]
+  cal <- rd("calendar"); if (!is.null(cal)) cal <- cal[service_id %in% trips$service_id]
+  cd <- rd("calendar_dates"); if (!is.null(cd)) cd <- cd[service_id %in% trips$service_id]
+  tr <- rd("transfers"); if (!is.null(tr) && all(c("from_stop_id", "to_stop_id") %in% names(tr))) tr <- tr[from_stop_id %in% used & to_stop_id %in% used]
+  fq <- rd("frequencies"); if (!is.null(fq)) fq <- fq[trip_id %in% trips_in]
+  unlink(list.files(src, full.names = TRUE))
+  wr(stops, "stops"); wr(st, "stop_times"); wr(trips, "trips"); wr(routes, "routes"); wr(cal, "calendar")
+  wr(cd, "calendar_dates"); wr(tr, "transfers"); wr(fq, "frequencies")
+  ag <- utils::unzip(path, files = grep("agency.txt$", utils::unzip(path, list = TRUE)$Name, value = TRUE), exdir = src, junkpaths = TRUE)
+  zip::zip(out, files = list.files(src), root = src)
+  out
+}
+utils::globalVariables(c("shape_id", "parent_station", "from_stop_id", "to_stop_id"))
+utils::globalVariables("location.country_code")
+utils::globalVariables(c("feed_area", "location.bounding_box.maximum_longitude", "location.bounding_box.minimum_longitude",
+                         "location.bounding_box.maximum_latitude", "location.bounding_box.minimum_latitude", "mdb_source_id"))
+
+#' Choose a routing day on which all feeds run
+#'
+#' Looks for the period that all feeds cover (starting today if today is in
+#' it), counts the trips running on each Tuesday, Wednesday and Thursday of
+#' its first `days` days across all feeds, and returns the day with the most
+#' trips: a typical working day, not a holiday or a gap between feed
+#' versions. Routing on a past date is fine as long as the feeds cover it.
+#'
+#' @param gtfs GTFS `.zip` files.
+#' @param from First day considered (default: today, or the start of the
+#'   common period if that is later or today is past it).
+#' @param days Number of days searched.
+#' @return A Date, with attribute `trips` (trips per feed on that day).
+#' @export
+pc_pick_date <- function(gtfs, from = NULL, days = 42) {
+  if (is.null(from)) {
+    rg <- vapply(gtfs, pc_gtfs_range, numeric(2))
+    lo <- as.Date(max(rg[1, ], na.rm = TRUE), origin = "1970-01-01")
+    hi <- as.Date(min(rg[2, ], na.rm = TRUE), origin = "1970-01-01")
+    if (lo > hi) {                       # no common period: use the main (first) feed's period
+      lo <- as.Date(rg[1, 1], origin = "1970-01-01"); hi <- as.Date(rg[2, 1], origin = "1970-01-01")
+      warning("the feeds have no common service period; searching within the first feed's period")
+    }
+    from <- if (Sys.Date() >= lo && Sys.Date() <= hi) Sys.Date() else lo
+    days <- min(days, as.numeric(hi - from) + 1)
+  }
+  cand <- seq(as.Date(from), by = "day", length.out = max(days, 1))
+  cand <- cand[as.POSIXlt(cand)$wday %in% 2:4]
+  tabs <- lapply(gtfs, function(g) pc_gtfs_read(g, c("trips", "calendar", "calendar_dates"),
+                                                select = list(trips = c("trip_id", "service_id"))))
+  n <- sapply(cand, function(d) vapply(tabs, function(t) {
+    act <- pc_active_services(t$calendar, t$calendar_dates, d)
+    sum(t$trips$service_id %in% act)
+  }, numeric(1)))
+  n <- matrix(n, nrow = length(gtfs))
+  covered <- colSums(n > 0)
+  best <- which(covered == max(covered))
+  best <- best[which.max(colSums(n)[best])]
+  d <- cand[best]
+  if (covered[best] < length(gtfs)) warning(length(gtfs) - covered[best], " feed(s) have no service on ", d)
+  attr(d, "trips") <- stats::setNames(n[, best], basename(gtfs))
+  d
+}
+
+#' Estimate the jobs in the core city
+#'
+#' Fallback when no official number is available: `jobs_per_resident` times
+#' the residents of the core city (GHS-POP). European core cities hold about
+#' 0.6-0.8 jobs per resident (Eurostat Urban Audit: Poznan 0.65, Leipzig 0.59,
+#' Groningen 0.70). Only the job cutoff in [pc_cells()] depends on the
+#' absolute number; ratios and the typology use relative weights.
+#'
+#' @param grid Grid with `pop` (see [pc_population()]).
+#' @param working_age_share The share used in [pc_population()] (to recover
+#'   total residents).
+#' @param jobs_per_resident Jobs per resident of the core city.
+#' @return Number of jobs.
+#' @export
+pc_estimate_jobs <- function(grid, working_age_share = 0.55, jobs_per_resident = 0.7) {
+  round(jobs_per_resident * sum(grid$pop[grid$in_core]) / working_age_share)
+}
+
+#' Run the whole workflow for a city by name
+#'
+#' Finds the core and region ([pc_find_city()]), downloads the OSM extract
+#' ([pc_osm_download()]) and the GTFS feeds ([pc_find_gtfs()]), picks a
+#' routing day ([pc_pick_date()]), estimates jobs if `total_jobs` is not given
+#' ([pc_estimate_jobs()]), and calls [pc_run()]. Every input can be overridden.
+#'
+#' @param city,country City to analyse (see [pc_find_city()]).
+#' @param dir Output folder (default: a folder named after the city).
+#' @param cache_dir Shared cache for downloads.
+#' @param area,pbf,gtfs,departure,total_jobs Optional overrides of the
+#'   automatic inputs.
+#' @param time Departure time of day.
+#' @param congestion Car peak factors for [pc_congestion()]. Default: the
+#'   distance-band factors measured with TomTom for Poznan's 07:00 peak
+#'   (x0.99-1.25), a moderate European morning peak. Pass your own factors, a
+#'   single number, or `NULL` for free-flow car times.
+#' @param ... Further arguments to [pc_run()] (e.g. `cells_args`).
+#' @return The [pc_run()] result, with the inputs used in `$inputs`.
+#' @export
+pc_run_city <- function(city, country = NULL, dir = NULL, cache_dir = "ptcompeteR_cache", area = NULL, pbf = NULL,
+                        gtfs = NULL, departure = NULL, total_jobs = NULL, time = "07:00:00",
+                        congestion = pc_congestion_poznan(), ...) {
+  if (is.null(dir)) dir <- file.path("ptcompeteR_runs", gsub("[^A-Za-z0-9]+", "_", iconv(city, to = "ASCII//TRANSLIT")))
+  if (is.null(area)) area <- pc_find_city(city, country, cache_dir)
+  if (is.null(pbf)) pbf <- pc_osm_download(area, cache_dir)
+  if (is.null(gtfs)) gtfs <- pc_find_gtfs(area, cache_dir)$path
+  if (is.null(departure)) {
+    d <- pc_pick_date(gtfs)
+    departure <- as.POSIXct(paste(d, time))
+    message("routing day: ", format(d, "%A %d %B %Y"), " at ", time)
+  }
+  if (is.null(total_jobs) && !is.null(attr(area, "urau_code"))) {
+    total_jobs <- pc_eurostat_jobs(attr(area, "urau_code"))
+    if (!is.null(total_jobs)) message("jobs in the core (Eurostat, ", attr(total_jobs, "year"), "): ",
+                                      format(as.numeric(total_jobs), big.mark = ","))
+  }
+  if (is.null(total_jobs)) {
+    g <- pc_population(pc_grid(area), pc_ghs_download(area, "pop", file.path(cache_dir, "ghs")))
+    total_jobs <- pc_estimate_jobs(g)
+    message("jobs in the core (estimated from residents): ", format(total_jobs, big.mark = ","))
+  }
+  total_jobs <- as.numeric(total_jobs)
+  res <- pc_run(area, dir = dir, pbf = pbf, gtfs = gtfs, departure = departure, total_jobs = total_jobs,
+                cache_dir = cache_dir, congestion = congestion, ...)
+  res$inputs <- list(area = area, pbf = pbf, gtfs = gtfs, departure = departure, total_jobs = total_jobs,
+                     congestion = congestion)
+  res
+}

@@ -3,7 +3,7 @@
 source("dev/poznan_inputs.R")
 A <- file.path(runs, "poznan_A")
 cells <- readRDS(file.path(A, "cells.rds")); grid <- readRDS(file.path(A, "grid.rds")); stops <- readRDS(file.path(A, "stops.rds"))
-net <- pc_network(file.path(cache, paste0("network_", ptcompete:::pc_key(routing_pbf, gtfs))), routing_pbf, gtfs, memory = NULL)
+net <- pc_network(file.path(cache, paste0("network_", ptcompeteR:::pc_key(routing_pbf, gtfs))), routing_pbf, gtfs, memory = NULL)
 od_old <- pc_route(net, cells, departure, car_direction = "forward", max_car_time = 120)   # routing as in the reference study
 O <- cells$origins; D <- cells$destinations; O$id <- as.character(O$id); D$id <- as.character(D$id)
 tm <- function(expr) { t0 <- Sys.time(); v <- force(expr); list(v = v, s = as.numeric(difftime(Sys.time(), t0, units = "secs"))) }

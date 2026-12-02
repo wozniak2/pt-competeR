@@ -6,7 +6,7 @@
 \usage{
 pc_cells(
   grid,
-  min_pop = 30,
+  min_pop = 10,
   min_jobs = 50,
   scope = c("ring_to_core", "all_to_core"),
   dest_aggregate = 2L,
@@ -15,13 +15,7 @@ pc_cells(
 }
 \arguments{
 \item{grid}{Grid with \code{pop} and \code{jobs} (see \code{\link[=pc_population]{pc_population()}},
-\code{\link[=pc_workplaces]{pc_workplaces()}}).
-r5r runs one search per origin and reaches all destinations in it, so the
-routing time grows with the number of origins; the number of destinations
-mainly drives the size of the output. The defaults favour speed: origin
-cells need at least 30 residents (the reference study's robustness check
-with this cutoff moved class shares by at most 7 points) and destinations
-are merged into 400 m job-weighted blocks with at least 50 jobs.}
+\code{\link[=pc_workplaces]{pc_workplaces()}}).}
 
 \item{min_pop, min_jobs}{Cutoffs per origin cell and per destination (cell or
 block). Reference study: 10 and 30 on 200 m cells.}
@@ -43,5 +37,10 @@ A list of sf points in WGS84 (\code{origins}, \code{destinations}, with \code{id
 residents and jobs retained.
 }
 \description{
-Origin and destination cells
+r5r runs one search per origin and reaches all destinations in it, so the
+routing time grows with the number of origins; the number of destinations
+mainly drives the size of the output. Origin cells need at least 10
+residents, as in the reference study (in the Poznan test this keeps 86\% of
+residents; \code{min_pop = 30} keeps 58\% and routes about a third faster), and
+destinations are merged into 400 m job-weighted blocks with at least 50 jobs.
 }

@@ -12,7 +12,7 @@ cat("grid cells:", nrow(grid), " pop:", round(sum(grid$pop)), " jobs:", round(su
 cells    <- tm("cells (defaults)", pc_cells(grid))
 set.seed(7)
 cells$origins <- cells$origins[sample(nrow(cells$origins), 120), ]
-net      <- tm("network build", pc_network(file.path(cache, paste0("network_", ptcompete:::pc_key(routing_pbf, gtfs))), routing_pbf, gtfs, memory = NULL))
+net      <- tm("network build", pc_network(file.path(cache, paste0("network_", ptcompeteR:::pc_key(routing_pbf, gtfs))), routing_pbf, gtfs, memory = NULL))
 od       <- tm("routing 120 origins", pc_route(net, cells, departure))
 cat("pairs:", nrow(od), " with PT:", sum(!is.na(od$pt_time)), "\n"); print(head(od, 3))
 od2 <- tm("routing 120 origins, no breakdown", pc_route(net, cells, departure, breakdown = FALSE))

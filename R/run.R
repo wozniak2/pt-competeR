@@ -1,21 +1,35 @@
 #' Map of the investment priority typology
+#'
+#' The view is zoomed to the region's main land area and the origins, so
+#' small offshore islands that belong to a municipality do not shrink the map.
+#'
 #' @param origins Output of [pc_typology()].
 #' @param area A [pc_area()] object.
+#' @param title Optional title.
+#' @param cell Grid cell size used for the origins (m).
 #' @return A ggplot object.
 #' @export
-pc_map <- function(origins, area) {
+pc_map <- function(origins, area, title = NULL, cell = 200) {
   if (!requireNamespace("ggplot2", quietly = TRUE)) stop("pc_map() needs ggplot2")
-  cell <- 200
-  o <- origins[!is.na(origins$priority) & origins$priority != "Low priority", ]
-  o <- sf::st_buffer(o, cell / 2, endCapStyle = "SQUARE")
-  cols <- c("High priority - no nearby stop" = "#d7191c", "High priority - infrequent service" = "#fdae61",
-            "Medium priority" = "#1a9641", "Unexplained car dominance" = "#e6c619")
+  lv <- c("High priority - no nearby stop", "High priority - infrequent service", "Medium priority",
+          "Unexplained car dominance")
+  o <- origins[!is.na(origins$priority) & origins$priority %in% lv, ]
+  o <- sf::st_sf(priority = factor(o$priority, levels = lv),
+                 geometry = sf::st_buffer(sf::st_geometry(o), cell / 2, endCapStyle = "SQUARE"))
+  cols <- stats::setNames(c("#d7191c", "#fdae61", "#1a9641", "#e6c619"), lv)
+  parts <- sf::st_cast(sf::st_union(area$region), "POLYGON")
+  main <- parts[which.max(as.numeric(sf::st_area(parts)))]
+  bb <- sf::st_bbox(c(main, sf::st_geometry(sf::st_buffer(origins, 500))))
   ggplot2::ggplot() +
-    ggplot2::geom_sf(data = sf::st_sf(geometry = area$region), fill = "grey96", colour = "grey60") +
-    ggplot2::geom_sf(data = sf::st_sf(geometry = area$core), fill = "grey85", colour = "grey30") +
+    ggplot2::geom_sf(data = sf::st_sf(geometry = area$region), fill = "grey96", colour = "grey60", linewidth = 0.3) +
+    ggplot2::geom_sf(data = sf::st_sf(geometry = area$core), fill = "grey85", colour = "grey30", linewidth = 0.3) +
     ggplot2::geom_sf(data = o, ggplot2::aes(fill = priority), colour = NA) +
-    ggplot2::scale_fill_manual(values = cols, name = "PT investment priority", drop = FALSE) +
-    ggplot2::theme_void()
+    ggplot2::scale_fill_manual(values = cols, name = NULL, drop = FALSE) +
+    ggplot2::coord_sf(xlim = bb[c(1, 3)], ylim = bb[c(2, 4)], expand = TRUE, datum = NA) +
+    ggplot2::ggtitle(title) +
+    ggplot2::theme_void(base_size = 12) +
+    ggplot2::theme(plot.title = ggplot2::element_text(face = "bold", hjust = 0.5), legend.position = "bottom",
+                   legend.direction = "vertical")
 }
 utils::globalVariables("priority")
 
@@ -48,11 +62,18 @@ utils::globalVariables("priority")
 #'   runs (variants, cities) to the same folder to store these only once; files
 #'   are named by a key of the area and input files, so cities do not collide.
 #'   Default: `dir/inputs`.
-#' @return A list with all intermediate results; timings in `$timing`.
+#' @param units Optional sf polygons (e.g. municipalities) for
+#'   [pc_unit_summary()]. For European cities found by [pc_find_city()] the
+#'   Eurostat municipalities ([pc_lau()]) are used automatically.
+#' @return A list with `area`, `departure`, `grid`, `cells`, `od` (pairs),
+#'   `stops`, `origins` (typology and job accessibility), `destinations`
+#'   (workplace view), `units` (municipality summary), `drivers`, `summary`
+#'   (one-row city summary) and `timing`. The same results are written to
+#'   `dir` as GeoPackages and CSV files.
 #' @export
 pc_run <- function(area, dir, pbf, gtfs, departure, total_jobs, osm_pbf = pbf, congestion = NULL, cell = 200,
                    working_age_share = 0.55, cells_args = list(), route_args = list(), workplace_args = list(),
-                   drivers = TRUE, memory = "16G", cache_dir = file.path(dir, "inputs")) {
+                   drivers = TRUE, memory = "16G", cache_dir = file.path(dir, "inputs"), units = NULL) {
   dir.create(dir, showWarnings = FALSE, recursive = TRUE)
   dir.create(cache_dir, showWarnings = FALSE, recursive = TRUE)
   if (!is.null(memory)) options(java.parameters = paste0("-Xmx", memory))
@@ -92,13 +113,30 @@ pc_run <- function(area, dir, pbf, gtfs, departure, total_jobs, osm_pbf = pbf, c
     pc_typology(pc_origins(od, cells, area), stops, pop_reference = ref)
   })
   drv <- if (drivers) step("drivers", "drivers.rds", pc_drivers(origins)) else NULL
+  # further outputs (seconds): job accessibility per origin, workplace view, municipalities, city summary
+  acc <- pc_accessibility(od, cells)
+  keep_attr <- attributes(origins)[c("summary", "moran", "pop_threshold")]
+  origins <- merge(origins, acc, by = "id", all.x = TRUE, sort = FALSE)
+  for (a in names(keep_attr)) attr(origins, a) <- keep_attr[[a]]
+  dest <- pc_destinations(od, cells, area)
+  if (is.null(units) && !is.null(attr(area, "urau_code"))) units <- tryCatch(pc_lau(area, cache_dir), error = function(e) NULL)
+  unit_sum <- if (!is.null(units)) pc_unit_summary(origins, units) else NULL
+  res <- list(area = area, departure = departure, grid = grid, cells = cells, od = od, stops = stops, origins = origins,
+              destinations = dest, units = unit_sum, drivers = drv, timing = timing)
+  res$summary <- pc_city_summary(res)
   sf::st_write(origins, file.path(dir, "origins.gpkg"), delete_dsn = TRUE, quiet = TRUE)
+  sf::st_write(dest, file.path(dir, "destinations.gpkg"), delete_dsn = TRUE, quiet = TRUE)
+  if (!is.null(unit_sum)) {
+    sf::st_write(unit_sum, file.path(dir, "municipalities.gpkg"), delete_dsn = TRUE, quiet = TRUE)
+    utils::write.csv(sf::st_drop_geometry(unit_sum), file.path(dir, "municipality_summary.csv"), row.names = FALSE)
+  }
   utils::write.csv(attr(origins, "summary"), file.path(dir, "typology_summary.csv"), row.names = FALSE)
   utils::write.csv(pc_pair_summary(od), file.path(dir, "pair_summary.csv"), row.names = FALSE)
+  utils::write.csv(res$summary, file.path(dir, "city_summary.csv"), row.names = FALSE)
   if (length(timing)) {
     tf <- file.path(dir, "timing.csv")
     old <- if (file.exists(tf)) utils::read.csv(tf) else NULL
     utils::write.csv(rbind(old, data.frame(step = names(timing), minutes = round(unlist(timing), 2))), tf, row.names = FALSE)
   }
-  list(grid = grid, cells = cells, od = od, stops = stops, origins = origins, drivers = drv, timing = timing)
+  res
 }

@@ -1,8 +1,8 @@
 ---
-title: "Getting started with ptcompete"
+title: "Getting started with ptcompeteR"
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{Getting started with ptcompete}
+  %\VignetteIndexEntry{Getting started with ptcompeteR}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
@@ -11,8 +11,29 @@ vignette: >
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
 ```
 
-This vignette walks through one city, step by step. The code is not run when the vignette is built,
-because routing needs a Java runtime and several hundred megabytes of input data.
+The code is not run when the vignette is built, because routing needs a Java runtime and several
+hundred megabytes of input data.
+
+## The automatic way (European cities)
+
+```{r}
+options(java.parameters = "-Xmx16G")   # before anything starts Java
+library(ptcompeteR)
+
+res <- pc_run_city("Leipzig", cache_dir = "cache")
+res$summary                     # one-row city summary
+attr(res$origins, "summary")    # residents per priority class
+res$units                       # per municipality
+pc_map(res$origins, res$area, title = "Leipzig")
+```
+
+`pc_run_city()` finds the city and its Functional Urban Area (Eurostat), the OpenStreetMap extracts,
+the current GTFS feeds (Mobility Database), a routing day on which all feeds run and the number of jobs
+in the city (Eurostat), then runs the whole workflow. Any of these can be passed instead
+(`area`, `pbf`, `gtfs`, `departure`, `total_jobs`, `congestion`).
+
+The rest of this vignette goes through the same workflow step by step, which is the way to use your
+own boundaries and data, or to work outside Europe.
 
 ## 1. Inputs
 
@@ -30,7 +51,7 @@ GHSL population and building volume are downloaded by the package.
 
 ```{r}
 options(java.parameters = "-Xmx16G")   # before anything starts Java
-library(ptcompete)
+library(ptcompeteR)
 
 area <- pc_area(core = sf::st_read("core_city.gpkg"),
                 region = sf::st_read("commuting_region.gpkg"))
@@ -56,12 +77,12 @@ carry a type, from GHSL non-residential volume.
 ## 3. Origins and destinations
 
 ```{r}
-cells <- pc_cells(grid)          # defaults: >= 30 residents, 400 m destination blocks >= 50 jobs
+cells <- pc_cells(grid)          # defaults: >= 10 residents, 400 m destination blocks >= 50 jobs
 cells$kept                       # share of residents and jobs kept
 ```
 
-The number of origins drives the routing time. `min_pop = 10` keeps more residents at the cost of
-roughly proportionally longer routing.
+The number of origins drives the routing time. `min_pop = 30` routes faster but drops the residents of
+sparsely populated cells (in Poznań it keeps 58 % of residents instead of 86 %).
 
 ## 4. Routing
 

@@ -11,6 +11,7 @@ pc_route(
   max_walk_time = 15,
   max_trip_duration = 90,
   max_rides = 3,
+  pt_window = 10L,
   max_car_time = 90,
   car_direction = c("reverse", "forward"),
   breakdown = TRUE,
@@ -28,6 +29,9 @@ pc_route(
 
 \item{max_walk_time, max_trip_duration, max_rides}{PT limits (15 min,
 90 min, 3 boardings in the reference study).}
+
+\item{pt_window}{Minutes after \code{departure} within which the PT trip may
+leave (10, the r5r default for itineraries, in the reference study).}
 
 \item{max_car_time}{Car search limit in minutes (free-flow).}
 
@@ -52,8 +56,12 @@ A data.table with one row per pair reachable by car: \code{from_id},
 \code{egress_time}, \code{n_rides}.
 }
 \description{
-One r5r search per origin for PT, for a single departure minute
-(\code{time_window = 1}). Car times are by default routed in reverse, from each
+PT time is the fastest trip that leaves home within the first \code{pt_window}
+minutes after \code{departure}, counted from the moment of leaving home, which is
+how r5r's detailed itineraries (and the reference study) measure it: a
+commuter is assumed to time their departure, not to wait at home. With
+\code{pt_window = 1} the trip leaves exactly at \code{departure} and includes any wait
+for the first service. Car times are by default routed in reverse, from each
 destination to all origins, which needs far fewer searches when there are
 fewer destinations than origins (car times are treated as symmetric; one-way
 streets and turn restrictions make them differ by a minute or so). Origins

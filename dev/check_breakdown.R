@@ -5,7 +5,7 @@ for (mp in c(5, 10, 20, 30)) suppressMessages({ cl <- pc_cells(grid, min_pop = m
 cells <- suppressMessages(pc_cells(grid))
 set.seed(7); o <- cells$origins[sample(nrow(cells$origins), 20), ]; o$id <- as.character(o$id)
 d <- cells$destinations; d$id <- as.character(d$id)
-net <- pc_network(file.path(cache, paste0("network_", ptcompete:::pc_key(routing_pbf, gtfs))), routing_pbf, gtfs, memory = NULL)
+net <- pc_network(file.path(cache, paste0("network_", ptcompeteR:::pc_key(routing_pbf, gtfs))), routing_pbf, gtfs, memory = NULL)
 a <- as.data.table(r5r::travel_time_matrix(net, o, d, mode = c("WALK", "TRANSIT"), departure_datetime = departure, time_window = 1L,
                    max_walk_time = 15, max_trip_duration = 90, max_rides = 3, progress = FALSE))
 b <- as.data.table(r5r::expanded_travel_time_matrix(net, o, d, mode = c("WALK", "TRANSIT"), departure_datetime = departure, time_window = 1L,

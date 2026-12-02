@@ -120,15 +120,15 @@ pc_workplaces <- function(grid, osm, total_jobs, ghs_nres = NULL, scope = c("cor
 
 #' Origin and destination cells
 #'
-#' @param grid Grid with `pop` and `jobs` (see [pc_population()],
-#'   [pc_workplaces()]).
 #' r5r runs one search per origin and reaches all destinations in it, so the
 #' routing time grows with the number of origins; the number of destinations
-#' mainly drives the size of the output. The defaults favour speed: origin
-#' cells need at least 30 residents (the reference study's robustness check
-#' with this cutoff moved class shares by at most 7 points) and destinations
-#' are merged into 400 m job-weighted blocks with at least 50 jobs.
+#' mainly drives the size of the output. Origin cells need at least 10
+#' residents, as in the reference study (in the Poznan test this keeps 86% of
+#' residents; `min_pop = 30` keeps 58% and routes about a third faster), and
+#' destinations are merged into 400 m job-weighted blocks with at least 50 jobs.
 #'
+#' @param grid Grid with `pop` and `jobs` (see [pc_population()],
+#'   [pc_workplaces()]).
 #' @param min_pop,min_jobs Cutoffs per origin cell and per destination (cell or
 #'   block). Reference study: 10 and 30 on 200 m cells.
 #' @param scope `"ring_to_core"`: origins outside the core, destinations in the
@@ -143,7 +143,7 @@ pc_workplaces <- function(grid, osm, total_jobs, ghs_nres = NULL, scope = c("cor
 #'   `pop`/`jobs`, and projected `x`, `y`) and a `kept` table with the share of
 #'   residents and jobs retained.
 #' @export
-pc_cells <- function(grid, min_pop = 30, min_jobs = 50, scope = c("ring_to_core", "all_to_core"),
+pc_cells <- function(grid, min_pop = 10, min_jobs = 50, scope = c("ring_to_core", "all_to_core"),
                      dest_aggregate = 2L, origin_aggregate = 1L) {
   scope <- match.arg(scope)
   crs <- sf::st_crs(grid)

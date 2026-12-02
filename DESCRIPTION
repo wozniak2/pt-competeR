@@ -1,4 +1,4 @@
-Package: ptcompete
+Package: ptcompeteR
 Title: Car and Public Transport Route Competitiveness for Any City
 Version: 0.1.0
 Authors@R:
@@ -12,8 +12,8 @@ Description: Diagnoses where public transport (PT) cannot compete with the car
     investment priority typology, and models the drivers of the ratio with
     spatial regression.
 License: MIT + file LICENSE
-URL: https://github.com/wozniak2/ptcompete
-BugReports: https://github.com/wozniak2/ptcompete/issues
+URL: https://github.com/wozniak2/pt-competeR
+BugReports: https://github.com/wozniak2/pt-competeR/issues
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 Depends:
@@ -21,14 +21,18 @@ Depends:
 Imports:
     data.table,
     exactextractr,
+    httr,
+    jsonlite,
     methods,
+    osmextract,
     r5r (>= 2.0.0),
     sf,
     spdep,
     stats,
     terra,
     tools,
-    utils
+    utils,
+    zip
 Suggests:
     ggplot2,
     knitr,

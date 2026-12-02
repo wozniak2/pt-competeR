@@ -26,6 +26,12 @@ pc_drivers <- function(origins, predictors = c("n_transfers", "walk_share", "dai
   if (length(miss)) stop("missing predictors: ", paste(miss, collapse = ", "))
   ok <- stats::complete.cases(d[, c("ratio", predictors)])
   d <- d[ok, ]
+  # a predictor without variation (e.g. no rail stop anywhere in the region) cannot be estimated
+  const <- predictors[vapply(predictors, function(p) stats::var(as.numeric(d[[p]])) == 0, logical(1))]
+  if (length(const)) {
+    message("pc_drivers: dropped constant predictor(s): ", paste(const, collapse = ", "))
+    predictors <- setdiff(predictors, const)
+  }
   xy <- sf::st_coordinates(origins[!origins$no_pt, ][ok, ])
   lw <- spdep::nb2listw(spdep::knn2nb(spdep::knearneigh(xy, k = k)), style = "W")
   f <- stats::reformulate(predictors, "ratio")

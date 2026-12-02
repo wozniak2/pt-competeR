@@ -4,16 +4,21 @@
 \alias{pc_map}
 \title{Map of the investment priority typology}
 \usage{
-pc_map(origins, area)
+pc_map(origins, area, title = NULL, cell = 200)
 }
 \arguments{
 \item{origins}{Output of \code{\link[=pc_typology]{pc_typology()}}.}
 
 \item{area}{A \code{\link[=pc_area]{pc_area()}} object.}
+
+\item{title}{Optional title.}
+
+\item{cell}{Grid cell size used for the origins (m).}
 }
 \value{
 A ggplot object.
 }
 \description{
-Map of the investment priority typology
+The view is zoomed to the region's main land area and the origins, so
+small offshore islands that belong to a municipality do not shrink the map.
 }

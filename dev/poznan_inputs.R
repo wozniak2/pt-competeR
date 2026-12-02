@@ -8,7 +8,7 @@
 #   PTC_RUNS        folder for run outputs and the shared input cache
 #   JAVA_HOME       a JDK 21
 options(java.parameters = "-Xmx16G")
-suppressMessages({library(ptcompete); library(sf); library(data.table)})
+suppressMessages({library(ptcompeteR); library(sf); library(data.table)})
 env <- function(v) { x <- Sys.getenv(v); if (!nzchar(x)) stop("set the environment variable ", v); x }
 repo <- env("PTC_PAPER_DATA"); rev <- env("PTC_PAPER_REV"); runs <- env("PTC_RUNS"); osm_pbf <- env("PTC_OSM_PBF")
 

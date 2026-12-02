@@ -1,10 +1,10 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite it and the paper that introduced the framework."
-title: "ptcompete: Car and Public Transport Route Competitiveness for Any City"
+title: "ptcompeteR: Car and Public Transport Route Competitiveness for Any City"
 version: 0.1.0
 date-released: 2026-12-02
 license: MIT
-repository-code: "https://github.com/wozniak2/ptcompete"
+repository-code: "https://github.com/wozniak2/pt-competeR"
 type: software
 authors:
   - family-names: Wozniak
