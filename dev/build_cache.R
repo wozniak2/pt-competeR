@@ -1,0 +1,10 @@
+source("dev/poznan_inputs.R")
+
+t0 <- Sys.time()
+print(pc_ghs_download(area, "pop", file.path(cache, "ghs")))
+print(pc_ghs_download(area, "nres", file.path(cache, "ghs")))
+print(pc_osm_layers(osm_pbf, area, file.path(cache, "osm")))
+net_dir <- file.path(cache, paste0("network_", ptcompete:::pc_key(routing_pbf, gtfs)))
+net <- pc_network(net_dir, routing_pbf, gtfs, memory = NULL)
+cat("network:", net_dir, "\n")
+cat("minutes:", round(as.numeric(difftime(Sys.time(), t0, units = "mins")), 1), "\n")

@@ -1,0 +1,72 @@
+#' GHSL tiles covering the study area
+#'
+#' GHSL R2023A global layers at 100 m are distributed in 1,000 km tiles of the
+#' Mollweide projection (ESRI:54009), named `R<row>_C<col>`.
+#' @param area A [pc_area()] object, or any sf/sfc object.
+#' @return Character vector of tile ids.
+#' @export
+pc_ghs_tiles <- function(area) {
+  g <- if (inherits(area, "pc_area")) area$region else sf::st_geometry(area)
+  b <- unname(as.numeric(sf::st_bbox(sf::st_transform(g, "ESRI:54009"))))
+  cols <- seq(floor((b[1] + 18041000) / 1e6) + 1, floor((b[3] + 18041000) / 1e6) + 1)
+  rows <- seq(floor((9e6 - b[4]) / 1e6) + 1, floor((9e6 - b[2]) / 1e6) + 1)
+  tg <- expand.grid(row = rows, col = cols)
+  paste0("R", tg$row, "_C", tg$col)
+}
+
+pc_ghs_url <- function(product, epoch, tile) {
+  base <- "https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/GHSL"
+  switch(product,
+    pop = sprintf("%s/GHS_POP_GLOBE_R2023A/GHS_POP_E%d_GLOBE_R2023A_54009_100/V1-0/tiles/GHS_POP_E%d_GLOBE_R2023A_54009_100_V1_0_%s.zip",
+                  base, epoch, epoch, tile),
+    nres = sprintf("%s/GHS_BUILT_V_GLOBE_R2023A/GHS_BUILT_V_NRES_E%d_GLOBE_R2023A_54009_100/V1-0/tiles/GHS_BUILT_V_NRES_E%d_GLOBE_R2023A_54009_100_V1_0_%s.zip",
+                   base, epoch, epoch, tile),
+    stop("product must be 'pop' or 'nres'"))
+}
+
+#' Download GHSL population or non-residential volume for the study area
+#'
+#' Downloads the 100 m tiles that cover the region (GHS-POP or
+#' GHS-BUILT-V non-residential, release R2023A), crops and mosaics them, and
+#' writes one GeoTIFF clipped to the region. Tiles are global, so one `dir`
+#' can serve many cities; the clip is named by a key of the area. Existing
+#' files are reused.
+#'
+#' @param area A [pc_area()] object.
+#' @param product `"pop"` (residents per 100 m cell) or `"nres"`
+#'   (non-residential building volume, m3).
+#' @param dir Folder for the downloads and the clipped raster.
+#' @param epoch GHSL epoch (1975-2030 in steps of 5).
+#' @param timeout Download timeout in seconds.
+#' @return Path to the clipped GeoTIFF (Mollweide).
+#' @export
+pc_ghs_download <- function(area, product = c("pop", "nres"), dir, epoch = 2025, timeout = 1800) {
+  product <- match.arg(product)
+  dir.create(dir, showWarnings = FALSE, recursive = TRUE)
+  out <- file.path(dir, sprintf("ghs_%s_E%d_clip_%s.tif", product, epoch, pc_key(area)))
+  if (file.exists(out)) return(out)
+  tiles <- pc_ghs_tiles(area)
+  op <- options(timeout = max(timeout, getOption("timeout"))); on.exit(options(op))
+  tifs <- character(0)
+  for (t in tiles) {
+    url <- pc_ghs_url(product, epoch, t)
+    tif <- file.path(dir, sub("\\.zip$", ".tif", basename(url)))
+    if (!file.exists(tif)) {
+      zf <- file.path(dir, basename(url))
+      ok <- tryCatch({ utils::download.file(url, zf, mode = "wb", quiet = TRUE); TRUE },
+                     error = function(e) FALSE, warning = function(w) FALSE)
+      if (!ok) { unlink(zf); warning("GHSL tile ", t, " not available (ocean or download error); skipped"); next }
+      inner <- grep("\\.tif$", utils::unzip(zf, list = TRUE)$Name, value = TRUE)[1]
+      utils::unzip(zf, files = inner, exdir = dir, junkpaths = TRUE)
+      if (basename(inner) != basename(tif)) file.rename(file.path(dir, basename(inner)), tif)
+      unlink(zf)
+    }
+    tifs <- c(tifs, tif)
+  }
+  if (!length(tifs)) stop("no GHSL tile could be downloaded")
+  reg <- terra::vect(sf::st_transform(sf::st_buffer(area$region, 2000), "ESRI:54009"))
+  rs <- lapply(tifs, function(f) terra::crop(terra::rast(f), reg, snap = "out"))
+  r <- if (length(rs) == 1) rs[[1]] else do.call(terra::merge, rs)
+  terra::writeRaster(r, out, overwrite = TRUE, gdal = "COMPRESS=DEFLATE")
+  out
+}

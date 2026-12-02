@@ -1,0 +1,17 @@
+.Rproj.user
+.Rhistory
+.RData
+.Ruserdata
+*.Rcheck/
+ptcompete_*.tar.gz
+docs/
+inst/doc
+# routing outputs and caches never belong in the repository
+*.dat
+*.mapdb
+*.mapdb.p
+*.pbf
+*.gpkg
+*.tif
+*.rds
+*.csv.gz

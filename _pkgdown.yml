@@ -1,0 +1,39 @@
+url: https://wozniak2.github.io/ptcompete/
+template:
+  bootstrap: 5
+  bslib:
+    primary: "#12474f"
+    link-color: "#12474f"
+
+reference:
+  - title: Study area and inputs
+    contents:
+      - pc_area
+      - pc_utm_crs
+      - pc_ghs_tiles
+      - pc_ghs_download
+      - pc_osm_layers
+  - title: Population and workplaces
+    contents:
+      - pc_grid
+      - pc_population
+      - pc_workplaces
+      - pc_cells
+  - title: Routing
+    contents:
+      - pc_network
+      - pc_route
+      - pc_congestion
+      - pc_congestion_poznan
+  - title: Competitiveness and typology
+    contents:
+      - pc_ratio
+      - pc_pair_summary
+      - pc_origins
+      - pc_stops
+      - pc_typology
+      - pc_drivers
+      - pc_map
+  - title: Whole workflow
+    contents:
+      - pc_run

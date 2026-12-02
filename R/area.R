@@ -1,0 +1,72 @@
+#' Define the study area
+#'
+#' The core city holds the destinations (workplaces); the region is the whole
+#' commuting area whose residents are the origins. The core is always added to
+#' the region.
+#'
+#' @param core sf or sfc polygon(s) of the core city.
+#' @param region sf or sfc polygon(s) of the commuting region, for example a
+#'   GHSL Functional Urban Area or a set of municipalities.
+#' @param crs Projected CRS used for the grid and all distances. Default: the
+#'   UTM zone of the region's centroid.
+#' @param centre Optional point (sf/sfc or `c(lon, lat)`) used as the city
+#'   centre for distance-to-centre predictors. Default: centroid of the core.
+#' @return An object of class `pc_area`: a list with `core`, `region` (sfc in
+#'   `crs`), `centre` (sfc point) and `crs`.
+#' @export
+pc_area <- function(core, region, crs = NULL, centre = NULL) {
+  # project first: planar repair and union avoid s2 failures on imperfect boundary files
+  crs <- if (is.null(crs)) pc_utm_crs(region) else sf::st_crs(crs)
+  g_core <- sf::st_union(sf::st_make_valid(sf::st_transform(sf::st_geometry(core), crs)))
+  g_reg <- sf::st_union(sf::st_make_valid(sf::st_transform(sf::st_geometry(region), crs)))
+  g_reg <- sf::st_union(g_reg, g_core)
+  if (is.null(centre)) {
+    centre <- sf::st_centroid(g_core)
+  } else if (is.numeric(centre)) {
+    centre <- sf::st_transform(sf::st_sfc(sf::st_point(centre), crs = 4326), crs)
+  } else {
+    centre <- sf::st_transform(sf::st_geometry(centre)[1], crs)
+  }
+  structure(list(core = g_core, region = g_reg, centre = centre, crs = crs), class = "pc_area")
+}
+
+#' @export
+print.pc_area <- function(x, ...) {
+  a_core <- as.numeric(sf::st_area(x$core)) / 1e6
+  a_reg <- as.numeric(sf::st_area(x$region)) / 1e6
+  cat(sprintf("<pc_area> core %.0f km2, region %.0f km2, CRS %s\n", a_core, a_reg, x$crs$input))
+  invisible(x)
+}
+
+#' UTM CRS of the centre of a geometry's bounding box
+#' @param x sf or sfc object.
+#' @return An `sf::crs` object (WGS 84 / UTM zone).
+#' @export
+pc_utm_crs <- function(x) {
+  b <- unname(as.numeric(sf::st_bbox(sf::st_transform(sf::st_geometry(x), 4326))))
+  lon <- (b[1] + b[3]) / 2; lat <- (b[2] + b[4]) / 2
+  zone <- floor((lon + 180) / 6) + 1
+  sf::st_crs(if (lat >= 0) 32600 + zone else 32700 + zone)
+}
+
+# short key identifying input files (name, size, modification time) and/or an area
+pc_key <- function(...) {
+  parts <- lapply(list(...), function(x) {
+    if (inherits(x, "pc_area")) return(paste(round(pc_bbox_ll(x), 5), collapse = ","))
+    if (is.character(x) && all(file.exists(x))) {
+      fi <- file.info(x)
+      return(paste(basename(x), fi$size, as.numeric(fi$mtime), collapse = ";"))
+    }
+    paste(x, collapse = ",")
+  })
+  f <- tempfile(); on.exit(unlink(f))
+  writeLines(paste(unlist(parts), collapse = "|"), f)
+  substr(unname(tools::md5sum(f)), 1, 8)
+}
+
+# bounding box of the region in lon/lat, optionally buffered (metres)
+pc_bbox_ll <- function(area, buffer = 0) {
+  r <- area$region
+  if (buffer > 0) r <- sf::st_buffer(r, buffer)
+  unname(as.numeric(sf::st_bbox(sf::st_transform(r, 4326))))
+}

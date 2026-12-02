@@ -1,0 +1,101 @@
+---
+title: "Getting started with ptcompete"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Getting started with ptcompete}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
+```
+
+This vignette walks through one city, step by step. The code is not run when the vignette is built,
+because routing needs a Java runtime and several hundred megabytes of input data.
+
+## 1. Inputs
+
+You need:
+
+* polygons of the **core city** (where the jobs are) and of the **commuting region** (where the
+  residents are), for example a GHSL Functional Urban Area or a set of municipalities;
+* an **OpenStreetMap extract** (`.pbf`) of the region, e.g. from Geofabrik. A file clipped to the region
+  builds the routing network much faster than a whole country;
+* the **GTFS feeds** of all PT operators, valid on the routing day (see the Mobility Database);
+* the **number of jobs** in the core city (registered employment);
+* optionally, **congestion factors** for the morning peak by distance band.
+
+GHSL population and building volume are downloaded by the package.
+
+```{r}
+options(java.parameters = "-Xmx16G")   # before anything starts Java
+library(ptcompete)
+
+area <- pc_area(core = sf::st_read("core_city.gpkg"),
+                region = sf::st_read("commuting_region.gpkg"))
+area
+```
+
+## 2. Residents and jobs
+
+```{r}
+cache <- "runs/cache"
+ghs_pop  <- pc_ghs_download(area, "pop",  file.path(cache, "ghs"))
+ghs_nres <- pc_ghs_download(area, "nres", file.path(cache, "ghs"))
+osm      <- pc_osm_layers("region.osm.pbf", area, file.path(cache, "osm"))
+
+grid <- pc_grid(area, cell = 200)
+grid <- pc_population(grid, ghs_pop)
+grid <- pc_workplaces(grid, osm, total_jobs = 370000, ghs_nres = ghs_nres)
+```
+
+`pc_workplaces()` reports whether the building term came from OSM or, where too few OSM buildings
+carry a type, from GHSL non-residential volume.
+
+## 3. Origins and destinations
+
+```{r}
+cells <- pc_cells(grid)          # defaults: >= 30 residents, 400 m destination blocks >= 50 jobs
+cells$kept                       # share of residents and jobs kept
+```
+
+The number of origins drives the routing time. `min_pop = 10` keeps more residents at the cost of
+roughly proportionally longer routing.
+
+## 4. Routing
+
+```{r}
+net <- pc_network("runs/cache/network", pbf = "region.osm.pbf",
+                  gtfs = c("buses.zip", "rail.zip"), memory = NULL)
+od <- pc_route(net, cells, departure = as.POSIXct("2025-11-27 07:00:00"),
+               out_dir = "runs/mycity/od_chunks")
+od <- pc_congestion(od, cells, factors = pc_congestion_poznan())
+od <- pc_ratio(od)
+pc_pair_summary(od)
+```
+
+## 5. Typology and drivers
+
+```{r}
+stops   <- pc_stops(c("buses.zip", "rail.zip"), as.Date("2025-11-27"), area)
+origins <- pc_origins(od, cells, area)
+origins <- pc_typology(origins, stops, pop_reference = grid$pop[grid$pop >= 1 & !grid$in_core])
+attr(origins, "summary")
+pc_map(origins, area)
+
+drivers <- pc_drivers(origins)
+drivers$comparison
+drivers$impacts
+```
+
+## All at once
+
+`pc_run()` chains these steps, saves each result, and skips steps whose output already exists:
+
+```{r}
+res <- pc_run(area, dir = "runs/mycity", cache_dir = "runs/cache",
+              pbf = "region.osm.pbf", gtfs = c("buses.zip", "rail.zip"),
+              departure = as.POSIXct("2025-11-27 07:00:00"), total_jobs = 370000,
+              congestion = pc_congestion_poznan())
+```

@@ -1,0 +1,166 @@
+#' Build (or load) the r5r routing network
+#'
+#' Copies the OSM `.pbf` and GTFS `.zip` files into `dir` and builds the r5r
+#' network there; an existing `network.dat` is reused. Java memory must be set
+#' before rJava starts, so call this before anything else that loads r5r.
+#'
+#' @param dir Network folder.
+#' @param pbf OSM `.pbf` for the street network. A file clipped to the region
+#'   builds much faster than a whole country or province extract.
+#' @param gtfs Character vector of GTFS `.zip` files.
+#' @param memory Java heap, for example `"16G"`.
+#' @param overwrite Rebuild even if `network.dat` exists.
+#' @return An r5r network object.
+#' @export
+pc_network <- function(dir, pbf, gtfs, memory = "16G", overwrite = FALSE) {
+  if (!is.null(memory)) options(java.parameters = paste0("-Xmx", memory))
+  dir.create(dir, showWarnings = FALSE, recursive = TRUE)
+  for (f in c(pbf, gtfs)) {
+    to <- file.path(dir, basename(f))
+    if (!file.exists(to)) file.copy(f, to)
+  }
+  r5r::build_network(dir, overwrite = overwrite)
+}
+
+#' Route all origin-destination pairs by car and by public transport
+#'
+#' One r5r search per origin for PT, for a single departure minute
+#' (`time_window = 1`). Car times are by default routed in reverse, from each
+#' destination to all origins, which needs far fewer searches when there are
+#' fewer destinations than origins (car times are treated as symmetric; one-way
+#' streets and turn restrictions make them differ by a minute or so). Origins
+#' are processed in chunks that are written to `out_dir` as they finish, so an
+#' interrupted run resumes where it stopped.
+#'
+#' @param network Output of [pc_network()].
+#' @param cells Output of [pc_cells()].
+#' @param departure POSIXct departure time (a weekday covered by all feeds).
+#' @param max_walk_time,max_trip_duration,max_rides PT limits (15 min,
+#'   90 min, 3 boardings in the reference study).
+#' @param max_car_time Car search limit in minutes (free-flow).
+#' @param car_direction `"reverse"` (destinations to origins, fewer searches)
+#'   or `"forward"` (origins to destinations, as in the reference study).
+#' @param breakdown If `TRUE` (default) PT times are split into access, wait,
+#'   ride, transfer and egress time plus the number of boardings (needed by
+#'   [pc_drivers()]). `FALSE` routes PT with the plain travel-time matrix.
+#' @param out_dir Folder for the chunk files. `NULL` keeps everything in
+#'   memory.
+#' @param chunk Origins per chunk.
+#' @param n_threads Threads for r5r.
+#' @return A data.table with one row per pair reachable by car: `from_id`,
+#'   `to_id`, `car_time`, `pt_time` (NA without a PT itinerary) and, with
+#'   `breakdown`, `access_time`, `wait_time`, `ride_time`, `transfer_time`,
+#'   `egress_time`, `n_rides`.
+#' @export
+pc_route <- function(network, cells, departure, max_walk_time = 15, max_trip_duration = 90, max_rides = 3,
+                     max_car_time = 90, car_direction = c("reverse", "forward"), breakdown = TRUE,
+                     out_dir = NULL, chunk = 500, n_threads = Inf) {
+  car_direction <- match.arg(car_direction)
+  O <- cells$origins; D <- cells$destinations
+  O$id <- as.character(O$id); D$id <- as.character(D$id)
+  idx <- split(seq_len(nrow(O)), ceiling(seq_len(nrow(O)) / chunk))
+  if (!is.null(out_dir)) dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
+  car_ttm <- function(from, to) {
+    x <- data.table::as.data.table(r5r::travel_time_matrix(
+      network, origins = from, destinations = to, mode = "CAR", departure_datetime = departure,
+      time_window = 1L, max_trip_duration = max_car_time, n_threads = n_threads, progress = FALSE))
+    data.table::setnames(x, "travel_time_p50", "car_time")
+    x
+  }
+  car_all <- NULL
+  if (car_direction == "reverse") {
+    fc <- if (!is.null(out_dir)) file.path(out_dir, "car_reverse.csv.gz") else NULL
+    if (!is.null(fc) && file.exists(fc)) {
+      car_all <- data.table::fread(fc)
+    } else {
+      t1 <- Sys.time()
+      car_all <- car_ttm(D, O)
+      data.table::setnames(car_all, c("from_id", "to_id"), c("to_id", "from_id"))
+      car_all[, `:=`(from_id = as.integer(from_id), to_id = as.integer(to_id))]
+      if (!is.null(fc)) data.table::fwrite(car_all, fc)
+      message(sprintf("car (reverse, %d searches): %.1f min", nrow(D), as.numeric(difftime(Sys.time(), t1, units = "mins"))))
+    }
+    data.table::setkeyv(car_all, "from_id")
+  }
+  res <- vector("list", length(idx))
+  t0 <- Sys.time()
+  for (i in seq_along(idx)) {
+    f <- if (!is.null(out_dir)) file.path(out_dir, sprintf("od_%04d.csv.gz", i)) else NULL
+    if (!is.null(f) && file.exists(f)) { res[[i]] <- data.table::fread(f); next }
+    o <- O[idx[[i]], ]
+    if (car_direction == "reverse") {
+      car <- car_all[list(as.integer(o$id)), nomatch = NULL]
+    } else {
+      car <- car_ttm(o, D)
+      car[, `:=`(from_id = as.integer(from_id), to_id = as.integer(to_id))]
+    }
+    if (breakdown) {
+      pt <- data.table::as.data.table(r5r::expanded_travel_time_matrix(
+        network, origins = o, destinations = D, mode = c("WALK", "TRANSIT"), departure_datetime = departure,
+        time_window = 1L, breakdown = TRUE, max_walk_time = max_walk_time, max_trip_duration = max_trip_duration,
+        max_rides = max_rides, n_threads = n_threads, progress = FALSE))
+      keep <- c("from_id", "to_id", "access_time", "wait_time", "ride_time", "transfer_time", "egress_time", "n_rides", "total_time")
+      pt <- pt[, intersect(keep, names(pt)), with = FALSE]
+      pt <- pt[pt[, .I[which.min(total_time)], by = c("from_id", "to_id")]$V1]   # fastest draw
+      data.table::setnames(pt, "total_time", "pt_time")
+    } else {
+      pt <- data.table::as.data.table(r5r::travel_time_matrix(
+        network, origins = o, destinations = D, mode = c("WALK", "TRANSIT"), departure_datetime = departure,
+        time_window = 1L, max_walk_time = max_walk_time, max_trip_duration = max_trip_duration,
+        max_rides = max_rides, n_threads = n_threads, progress = FALSE))
+      data.table::setnames(pt, "travel_time_p50", "pt_time")
+    }
+    pt[, `:=`(from_id = as.integer(from_id), to_id = as.integer(to_id))]
+    x <- merge(car, pt, by = c("from_id", "to_id"), all.x = TRUE)
+    if (!is.null(f)) data.table::fwrite(x, f)
+    res[[i]] <- x
+    el <- as.numeric(difftime(Sys.time(), t0, units = "mins"))
+    message(sprintf("chunk %d/%d done, %.1f min elapsed, ~%.0f min left", i, length(idx), el,
+                    el / i * (length(idx) - i)))
+  }
+  data.table::rbindlist(res, use.names = TRUE, fill = TRUE)
+}
+
+#' Congestion factors of the Poznan reference study
+#'
+#' Ratio of TomTom 07:00 travel times to r5r free-flow car times, by road
+#' distance band (stratified sample of 2,099 pairs, November 2025).
+#' @return data.frame with `lower_km`, `upper_km`, `k`.
+#' @export
+pc_congestion_poznan <- function() {
+  data.frame(lower_km = c(0, 5, 10, 15, 20, 30), upper_km = c(5, 10, 15, 20, 30, Inf),
+             k = c(0.985, 1.150, 1.250, 1.229, 1.170, 1.155))
+}
+
+#' Scale car times to peak traffic
+#'
+#' r5r car times assume free-flow speeds. They are multiplied by a factor `k`
+#' that can depend on the distance between origin and destination: road
+#' distance is approximated as straight-line distance times `circuity`.
+#'
+#' @param od Output of [pc_route()].
+#' @param cells Output of [pc_cells()].
+#' @param factors `NULL` (no scaling), a single number, or a data.frame with
+#'   `lower_km`, `upper_km`, `k` (see [pc_congestion_poznan()]).
+#' @param circuity Road distance / straight-line distance.
+#' @return `od` with `euclid_km` and `car_time_cal`.
+#' @export
+pc_congestion <- function(od, cells, factors = NULL, circuity = 1.3) {
+  od <- data.table::copy(od)
+  O <- data.table::data.table(from_id = as.integer(cells$origins$id), ox = cells$origins$x, oy = cells$origins$y)
+  D <- data.table::data.table(to_id = as.integer(cells$destinations$id), dx = cells$destinations$x, dy = cells$destinations$y)
+  od <- merge(merge(od, O, by = "from_id"), D, by = "to_id")
+  od[, euclid_km := sqrt((ox - dx)^2 + (oy - dy)^2) / 1000]
+  od[, c("ox", "oy", "dx", "dy") := NULL]
+  if (is.null(factors)) {
+    od[, car_time_cal := car_time]
+  } else if (is.numeric(factors)) {
+    od[, car_time_cal := car_time * factors[1]]
+  } else {
+    b <- findInterval(od$euclid_km * circuity, c(factors$lower_km, Inf), rightmost.closed = TRUE)
+    b[b < 1] <- 1; b[b > nrow(factors)] <- nrow(factors)
+    od[, car_time_cal := car_time * factors$k[b]]
+  }
+  od
+}
+utils::globalVariables(c("ox", "oy", "dx", "dy", ".I", "V1"))

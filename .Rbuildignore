@@ -1,0 +1,14 @@
+^.*\.Rproj$
+^\.Rproj\.user$
+^README\.Rmd$
+^dev$
+^\.github$
+^_pkgdown\.yml$
+^docs$
+^pkgdown$
+^LICENSE\.md$
+^CITATION\.cff$
+^CODE_OF_CONDUCT\.md$
+^NEWS\.md$
+^\.gitignore$
+^\.gitattributes$

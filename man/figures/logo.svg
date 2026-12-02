@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 278" width="240" height="278">
+  <polygon points="120,4 236,71 236,207 120,274 4,207 4,71" fill="#12474f" stroke="#e0a526" stroke-width="7"/>
+  <!-- car route: short and direct -->
+  <path d="M52,182 L188,96" stroke="#f3efe6" stroke-width="7" stroke-linecap="round" fill="none"/>
+  <!-- PT route: longer, with stops -->
+  <path d="M52,182 C60,120 100,150 120,118 S170,140 188,96" stroke="#e0a526" stroke-width="7" stroke-linecap="round" fill="none" stroke-dasharray="1 14"/>
+  <circle cx="52" cy="182" r="11" fill="#f3efe6"/>
+  <circle cx="188" cy="96" r="11" fill="#f3efe6"/>
+  <text x="120" y="232" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="30" font-weight="700" fill="#f3efe6">ptcompete</text>
+</svg>

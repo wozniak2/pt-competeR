@@ -1,0 +1,41 @@
+Package: ptcompete
+Title: Car and Public Transport Route Competitiveness for Any City
+Version: 0.1.0
+Authors@R:
+    person("Marcin", "Wozniak", email = "wozniac@gmail.com", role = c("aut", "cre"))
+Description: Diagnoses where public transport (PT) cannot compete with the car
+    for commuting, following the 'Beyond Accessibility' framework. It builds
+    population and workplace surfaces from global open data (GHSL,
+    OpenStreetMap), routes every origin-destination pair by car and by PT
+    with 'r5r', computes PT/car travel-time ratios, finds clusters of
+    uncompetitive PT with local Moran's I, assigns origins to a five-class PT
+    investment priority typology, and models the drivers of the ratio with
+    spatial regression.
+License: MIT + file LICENSE
+URL: https://github.com/wozniak2/ptcompete
+BugReports: https://github.com/wozniak2/ptcompete/issues
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+Depends:
+    R (>= 4.1)
+Imports:
+    data.table,
+    exactextractr,
+    methods,
+    r5r (>= 2.0.0),
+    sf,
+    spdep,
+    stats,
+    terra,
+    tools,
+    utils
+Suggests:
+    ggplot2,
+    knitr,
+    rmarkdown,
+    spatialreg,
+    testthat (>= 3.0.0)
+VignetteBuilder: knitr
+SystemRequirements: Java JDK 21 (for r5r)
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.1
