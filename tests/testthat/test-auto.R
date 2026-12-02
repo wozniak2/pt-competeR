@@ -23,6 +23,18 @@ test_that("routing day is a Tue-Thu inside the common period and avoids removed 
   expect_true(d >= as.Date("2026-12-10"))
 })
 
+test_that("dates written as YYYY-MM-DD are understood", {
+  f <- file.path(tempdir(), "feedD"); dir.create(f, showWarnings = FALSE)
+  writeLines(c("service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date",
+               "wk,1,1,1,1,1,0,0,2026-12-01,2026-12-31"), file.path(f, "calendar.txt"))
+  writeLines(c("service_id,date,exception_type", "wk,2026-12-24,2"), file.path(f, "calendar_dates.txt"))
+  r <- as.Date(ptcompeteR:::pc_gtfs_range(f), origin = "1970-01-01")
+  expect_equal(r, as.Date(c("2026-12-01", "2026-12-31")))
+  t <- ptcompeteR:::pc_gtfs_read(f, c("calendar", "calendar_dates"))
+  expect_setequal(ptcompeteR:::pc_active_services(t$calendar, t$calendar_dates, as.Date("2026-12-23")), "wk")
+  expect_length(ptcompeteR:::pc_active_services(t$calendar, t$calendar_dates, as.Date("2026-12-24")), 0)
+})
+
 test_that("job estimate scales with core residents", {
   g <- data.frame(pop = c(55, 55, 110), in_core = c(TRUE, TRUE, FALSE))
   expect_equal(pc_estimate_jobs(g, working_age_share = 0.55, jobs_per_resident = 0.7), 140)

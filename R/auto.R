@@ -304,7 +304,8 @@ pc_osm_clip <- function(pbf, area, dir = dirname(pbf), buffer_km = 5) {
 #' @details Feeds are downloaded from the publisher's own link where it is
 #'   open (the current timetable), else from the catalogue's copy. Feeds that
 #'   never run at the same time as the main feed (the one with most stops in
-#'   the region) are dropped.
+#'   the region) are dropped. For French regions the national access point
+#'   transport.data.gouv.fr is searched as well ([pc_tdg_candidates()]).
 #' @export
 pc_find_gtfs <- function(area, cache_dir = "ptcompeteR_cache", countries = attr(area, "country_code"),
                          max_feed_area = 500, min_stops = 10, min_share = 0.02, min_core_density = 2,
@@ -317,13 +318,28 @@ pc_find_gtfs <- function(area, cache_dir = "ptcompeteR_cache", countries = attr(
   }
   m <- data.table::fread(cat_f, encoding = "UTF-8")
   bb <- pc_bbox_ll(area)
-  m <- m[m$data_type == "gtfs" & !m$status %in% c("deprecated", "inactive") & nzchar(m$urls.latest) &
-           m$location.bounding_box.minimum_longitude <= bb[3] & m$location.bounding_box.maximum_longitude >= bb[1] &
-           m$location.bounding_box.minimum_latitude <= bb[4] & m$location.bounding_box.maximum_latitude >= bb[2]]
+  m <- m[m$data_type == "gtfs" & !m$status %in% c("deprecated", "inactive") & (nzchar(m$urls.latest) | nzchar(m$urls.direct_download))]
+  if (!is.null(countries)) m <- m[location.country_code %in% countries]
+  m <- m[!mdb_source_id %in% exclude]
+  overlap <- m$location.bounding_box.minimum_longitude <= bb[3] & m$location.bounding_box.maximum_longitude >= bb[1] &
+    m$location.bounding_box.minimum_latitude <= bb[4] & m$location.bounding_box.maximum_latitude >= bb[2]
+  # some feeds have no coverage box in the catalogue: take those named after the city
+  city <- attr(area, "name")
+  norm <- function(x) tolower(gsub("[^A-Za-z]", "", iconv(x, "UTF-8", "ASCII//TRANSLIT")))
+  named <- if (!is.null(city) && nzchar(norm(city))) {
+    is.na(overlap) & (grepl(norm(city), norm(m$location.municipality), fixed = TRUE) |
+                        grepl(norm(city), norm(m$provider), fixed = TRUE))
+  } else rep(FALSE, nrow(m))
+  m <- m[which(overlap | named)]
   m[, feed_area := (location.bounding_box.maximum_longitude - location.bounding_box.minimum_longitude) *
                    (location.bounding_box.maximum_latitude - location.bounding_box.minimum_latitude)]
-  m <- m[!mdb_source_id %in% exclude]
-  if (!is.null(countries)) m <- m[location.country_code %in% countries]
+  m[is.na(feed_area), feed_area := 0]
+  # France: the national access point lists every network; the catalogue misses many of them
+  if ("FR" %in% countries) {
+    fr <- tryCatch(pc_tdg_candidates(area, cache_dir), error = function(e) {
+      warning("transport.data.gouv.fr lookup failed: ", conditionMessage(e), call. = FALSE); NULL })
+    if (!is.null(fr) && nrow(fr)) m <- data.table::rbindlist(list(m, fr), fill = TRUE)
+  }
   reg <- sf::st_transform(area$region, 4326)
   core <- sf::st_transform(area$core, 4326)
   core_km2 <- as.numeric(sf::st_area(area$core)) / 1e6
@@ -345,7 +361,14 @@ pc_find_gtfs <- function(area, cache_dir = "ptcompeteR_cache", countries = attr(
         direct <- mm$urls.direct_download[i]
         open <- is.na(mm$urls.authentication_type[i]) || mm$urls.authentication_type[i] %in% c(0, "0", "")
         ok <- nzchar(direct) && open && dl(direct, f)
-        if (!ok && !dl(mm$urls.latest[i], f)) { message("  not available: ", mm$provider[i]); next }
+        if (!ok && !(nzchar(mm$urls.latest[i]) && dl(mm$urls.latest[i], f))) {
+          if (!open) {
+            info <- mm$urls.authentication_info[i]
+            message("  needs an API key: ", mm$provider[i], if (nzchar(info)) paste0(" (", info, ")") else "",
+                    "; download it yourself and pass it with `gtfs =`")
+          } else message("  not available: ", mm$provider[i])
+          next
+        }
       }
       st <- tryCatch(pc_gtfs_read(f, "stops", select = list(stops = c("stop_lat", "stop_lon")))$stops, error = function(e) NULL)
       if (is.null(st) || !nrow(st)) next
@@ -384,25 +407,115 @@ pc_find_gtfs <- function(area, cache_dir = "ptcompeteR_cache", countries = attr(
   res <- res[!dup, ]
   res$sig <- NULL
   if (!nrow(res)) stop("no downloaded feed has ", min_stops, " stops in the region")
-  # service period of each feed; drop feeds that never run at the same time as the main (largest) feed
+  # service period of each feed
   rg <- t(vapply(res$path, pc_gtfs_range, numeric(2)))
   res$from <- as.Date(rg[, 1], origin = "1970-01-01"); res$to <- as.Date(rg[, 2], origin = "1970-01-01")
+  # outdated feeds (ended more than a month ago) are dropped when current ones exist
+  current <- !is.na(res$to) & res$to >= Sys.Date() - 30
+  if (any(current) && any(!current & !is.na(res$to))) {
+    old <- !current & !is.na(res$to)
+    message("dropped outdated feed(s): ", paste(sprintf("%s (ended %s)", res$provider[old], res$to[old]), collapse = ", "))
+    res <- res[!old, ]
+  } else if (!any(current)) {
+    warning("all GTFS feeds found for this region are outdated (latest service ends ", max(res$to, na.rm = TRUE),
+            "); results describe that timetable", call. = FALSE)
+  }
+  # drop feeds that never run at the same time as the main feed (most stops in the region); never the main one
   main <- which.max(res$stops_in_region)
-  keep <- !is.na(res$from) & res$from <= res$to[main] & res$to >= res$from[main]
+  keep <- is.na(res$from) | is.na(res$from[main]) | (res$from <= res$to[main] & res$to >= res$from[main])
+  keep[main] <- TRUE
   if (any(!keep)) message("dropped feed(s) not running when ", res$provider[main], " runs: ",
                           paste(sprintf("%s (%s to %s)", res$provider[!keep], res$from[!keep], res$to[!keep]), collapse = ", "))
   res <- res[keep, ]
-  big <- res$feed_area > 10 * reg_area
+  # clip national feeds to the region; also rewrite feeds with non-standard dates (YYYY-MM-DD)
+  big <- res$feed_area > 10 * reg_area | vapply(res$path, pc_gtfs_dashed_dates, logical(1))
   for (i in which(big)) res$path[i] <- pc_gtfs_clip(res$path[i], area, dir)
   message("GTFS feeds kept:\n", paste(sprintf("  %s (%d stops in region, %s to %s%s)", res$provider, res$stops_in_region,
                                               res$from, res$to, ifelse(big, ", clipped", "")), collapse = "\n"))
   res
 }
 
+#' GTFS feeds for a French region from transport.data.gouv.fr
+#'
+#' France's national access point publishes the timetables of every
+#' transport authority (a legal obligation since the 2019 mobility law),
+#' which makes it far more complete for French cities than the international
+#' Mobility Database. Datasets declare their coverage as INSEE codes of
+#' communes, groupings of communes (EPCI), departements, regions or the whole
+#' country; the communes of the region (Eurostat LAU, whose ids are INSEE
+#' codes) are linked to their EPCI and region through geo.api.gouv.fr, and
+#' every current GTFS resource covering any of them is returned. School
+#' networks ("reseau scolaire"), mostly reserved for pupils, are left out.
+#'
+#' @param area A [pc_area()] object in France.
+#' @param cache_dir Cache folder.
+#' @return A data.table of candidate feeds in the layout [pc_find_gtfs()]
+#'   uses (empty if none).
+#' @export
+pc_tdg_candidates <- function(area, cache_dir = "ptcompeteR_cache") {
+  dir <- file.path(cache_dir, "gtfs"); dir.create(dir, showWarnings = FALSE, recursive = TRUE)
+  cat_f <- file.path(dir, "transport_data_gouv_datasets.json")
+  if (!file.exists(cat_f) || difftime(Sys.time(), file.mtime(cat_f), units = "days") > 3) {
+    if (!pc_download("https://transport.data.gouv.fr/api/datasets", cat_f) && !file.exists(cat_f)) {
+      warning("transport.data.gouv.fr is not reachable; French feeds come from the Mobility Database only", call. = FALSE)
+      return(data.table::data.table())
+    }
+  }
+  # communes of the region and the EPCI, departements and regions they belong to
+  com <- as.character(pc_lau(area, cache_dir)$LAU_ID)
+  dep <- unique(ifelse(substr(com, 1, 2) == "97", substr(com, 1, 3), substr(com, 1, 2)))
+  geo <- data.table::rbindlist(lapply(dep, function(d) {
+    r <- tryCatch(httr::GET(sprintf("https://geo.api.gouv.fr/departements/%s/communes", d),
+                            query = list(fields = "code,codeEpci,codeRegion", format = "json")), error = function(e) NULL)
+    if (is.null(r) || httr::status_code(r) != 200) return(NULL)
+    data.table::as.data.table(jsonlite::fromJSON(httr::content(r, as = "text", encoding = "UTF-8")))
+  }), fill = TRUE)
+  geo <- geo[geo$code %in% com]
+  codes <- list(commune = com, epci = unique(stats::na.omit(geo$codeEpci)), departement = dep,
+                region = unique(stats::na.omit(geo$codeRegion)), pays = "FR")
+  js <- jsonlite::fromJSON(cat_f, simplifyVector = FALSE)
+  level_area <- c(commune = 0.2, epci = 0.5, departement = 6, region = 30, pays = 1000)   # rough size in square degrees
+  out <- list()
+  for (x in js) {
+    if (!identical(x$type, "public-transit")) next
+    # school networks are mostly reserved for pupils: not an option for commuters
+    if (grepl("scolaire", x$title, ignore.case = TRUE)) next
+    hit <- vapply(x$covered_area, function(a) !is.null(a$type) && !is.null(a$insee) && a$type %in% names(codes) &&
+                    a$insee %in% codes[[a$type]], logical(1))
+    if (!any(hit)) next
+    lev <- vapply(x$covered_area[hit], function(a) a$type, character(1))
+    for (r in x$resources) {
+      if (!identical(r$format, "GTFS") || !isTRUE(r$is_available)) next
+      end <- if (!is.null(r$metadata$end_date)) as.Date(r$metadata$end_date) else NA
+      if (!is.na(end) && end < Sys.Date() - 30) next
+      out[[length(out) + 1]] <- data.table::data.table(
+        mdb_source_id = paste0("tdg", r$id), provider = paste0(x$title, " (transport.data.gouv.fr)"),
+        urls.direct_download = r$url, urls.latest = "", urls.authentication_type = 0L, urls.authentication_info = "",
+        feed_area = max(level_area[lev]), location.country_code = "FR")
+    }
+  }
+  res <- data.table::rbindlist(out)
+  if (nrow(res)) message(sprintf("transport.data.gouv.fr: %d GTFS resources cover the region", nrow(res)))
+  res
+}
+
+# does the feed write dates as YYYY-MM-DD instead of the GTFS YYYYMMDD?
+pc_gtfs_dashed_dates <- function(path) {
+  src <- tempfile("gtfsd"); dir.create(src); on.exit(unlink(src, recursive = TRUE))
+  have <- utils::unzip(path, list = TRUE)$Name
+  f <- have[basename(have) %in% c("calendar.txt", "calendar_dates.txt")]
+  if (!length(f)) return(FALSE)
+  utils::unzip(path, files = f, exdir = src, junkpaths = TRUE)
+  any(vapply(list.files(src, full.names = TRUE), function(x) {
+    d <- data.table::fread(x, nrows = 5, colClasses = "character")
+    any(grepl("^[0-9]{4}-[0-9]{2}-[0-9]{2}$", unlist(d[, intersect(c("start_date", "end_date", "date"), names(d)), with = FALSE])))
+  }, logical(1)))
+}
+
 # first and last service day of a feed (calendar + added calendar_dates), as numeric Dates
 pc_gtfs_range <- function(path) {
   t <- tryCatch(pc_gtfs_read(path, c("calendar", "calendar_dates")), error = function(e) NULL)
-  d <- function(x) as.numeric(as.Date(as.character(x), "%Y%m%d"))
+  d <- function(x) as.numeric(as.Date(gsub("-", "", as.character(x), fixed = TRUE), "%Y%m%d"))
   r <- c(NA_real_, NA_real_)
   if (!is.null(t$calendar) && nrow(t$calendar)) r <- range(c(r, d(t$calendar$start_date), d(t$calendar$end_date)), na.rm = TRUE)
   if (!is.null(t$calendar_dates) && nrow(t$calendar_dates)) {
@@ -447,6 +560,9 @@ pc_gtfs_clip <- function(path, area, dir) {
   routes <- rd("routes"); routes <- routes[route_id %in% trips$route_id]
   cal <- rd("calendar"); if (!is.null(cal)) cal <- cal[service_id %in% trips$service_id]
   cd <- rd("calendar_dates"); if (!is.null(cd)) cd <- cd[service_id %in% trips$service_id]
+  # GTFS dates are YYYYMMDD; some publishers write YYYY-MM-DD, which r5r rejects
+  if (!is.null(cal)) cal[, `:=`(start_date = gsub("-", "", start_date, fixed = TRUE), end_date = gsub("-", "", end_date, fixed = TRUE))]
+  if (!is.null(cd)) cd[, date := gsub("-", "", date, fixed = TRUE)]
   tr <- rd("transfers"); if (!is.null(tr) && all(c("from_stop_id", "to_stop_id") %in% names(tr))) tr <- tr[from_stop_id %in% used & to_stop_id %in% used]
   fq <- rd("frequencies"); if (!is.null(fq)) fq <- fq[trip_id %in% trips_in]
   unlink(list.files(src, full.names = TRUE))
@@ -456,7 +572,7 @@ pc_gtfs_clip <- function(path, area, dir) {
   zip::zip(out, files = list.files(src), root = src)
   out
 }
-utils::globalVariables(c("shape_id", "parent_station", "from_stop_id", "to_stop_id"))
+utils::globalVariables(c("shape_id", "parent_station", "from_stop_id", "to_stop_id", "start_date", "end_date"))
 utils::globalVariables("location.country_code")
 utils::globalVariables(c("feed_area", "location.bounding_box.maximum_longitude", "location.bounding_box.minimum_longitude",
                          "location.bounding_box.maximum_latitude", "location.bounding_box.minimum_latitude", "mdb_source_id"))

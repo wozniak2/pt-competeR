@@ -11,7 +11,10 @@ pc_origins(od, cells, area)
 
 \item{cells}{Output of \code{\link[=pc_cells]{pc_cells()}}.}
 
-\item{area}{A \code{\link[=pc_area]{pc_area()}} object (for distances to the centre).}
+\item{area}{A \code{\link[=pc_area]{pc_area()}} object (for distances to the centre).
+Origins without any car connection to the destinations (islands without a
+road link, gaps in the street network) cannot be compared and are returned
+separately in the attribute \code{no_car}.}
 }
 \value{
 sf points (area CRS) with \code{id}, \code{pop}, \code{ratio} (job-weighted),

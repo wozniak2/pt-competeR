@@ -26,10 +26,11 @@ pc_active_services <- function(cal, cd, date) {
   wd <- c("sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday")[as.POSIXlt(as.Date(date))$wday + 1]
   act <- character(0)
   if (!is.null(cal) && nrow(cal)) {
-    act <- cal$service_id[as.integer(cal$start_date) <= d & as.integer(cal$end_date) >= d & cal[[wd]] == "1"]
+    di <- function(x) as.integer(gsub("-", "", x, fixed = TRUE))     # some feeds write YYYY-MM-DD
+    act <- cal$service_id[di(cal$start_date) <= d & di(cal$end_date) >= d & cal[[wd]] == "1"]
   }
   if (!is.null(cd) && nrow(cd)) {
-    cdd <- cd[as.integer(cd$date) == d]
+    cdd <- cd[as.integer(gsub("-", "", cd$date, fixed = TRUE)) == d]
     act <- union(setdiff(act, cdd$service_id[cdd$exception_type == "2"]), cdd$service_id[cdd$exception_type == "1"])
   }
   act

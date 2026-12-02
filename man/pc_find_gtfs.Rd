@@ -58,5 +58,6 @@ region (trips with a stop in the region are kept whole), so r5r does not load a 
 Feeds are downloaded from the publisher's own link where it is
 open (the current timetable), else from the catalogue's copy. Feeds that
 never run at the same time as the main feed (the one with most stops in
-the region) are dropped.
+the region) are dropped. For French regions the national access point
+transport.data.gouv.fr is searched as well (\code{\link[=pc_tdg_candidates]{pc_tdg_candidates()}}).
 }

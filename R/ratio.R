@@ -45,6 +45,10 @@ pc_pair_summary <- function(od) {
 #' @param od Output of [pc_ratio()].
 #' @param cells Output of [pc_cells()].
 #' @param area A [pc_area()] object (for distances to the centre).
+#' Origins without any car connection to the destinations (islands without a
+#' road link, gaps in the street network) cannot be compared and are returned
+#' separately in the attribute `no_car`.
+#'
 #' @return sf points (area CRS) with `id`, `pop`, `ratio` (job-weighted),
 #'   `no_pt`, `jobs_pt_pct` (share of car-reachable jobs also reachable by PT),
 #'   `pt_time`, `car_time` (job-weighted means), the job-weighted PT itinerary
@@ -72,10 +76,21 @@ pc_origins <- function(od, cells, area) {
   O <- data.table::data.table(from_id = as.integer(cells$origins$id), pop = cells$origins$pop,
                               ox = cells$origins$x, oy = cells$origins$y)
   O <- merge(merge(O, a, by = "from_id", all.x = TRUE), allj, by = "from_id", all.x = TRUE)
+  # origins the car cannot reach (no road connection within the car limit) cannot be compared at all:
+  # they are kept aside, not counted as "no PT"
+  no_car <- O[is.na(jobs_car), c("from_id", "pop", "ox", "oy")]
+  if (nrow(no_car)) {
+    message(sprintf("%d origins (%.1f%% of residents) have no car connection to the city and are left out",
+                    nrow(no_car), 100 * sum(no_car$pop) / sum(O$pop)))
+  }
+  O <- O[!is.na(jobs_car)]
   O[, no_pt := is.na(ratio)]
   O[, jobs_pt_pct := 100 * data.table::fcoalesce(jobs_pt, 0) / jobs_car]
   O[, origin_dist_centre_km := sqrt((ox - cxy[1])^2 + (oy - cxy[2])^2) / 1000]
   data.table::setnames(O, "from_id", "id")
-  sf::st_as_sf(as.data.frame(O), coords = c("ox", "oy"), crs = area$crs, remove = FALSE)
+  out <- sf::st_as_sf(as.data.frame(O), coords = c("ox", "oy"), crs = area$crs, remove = FALSE)
+  attr(out, "no_car") <- as.data.frame(no_car)
+  attr(out, "cell") <- attr(cells$origins, "cell")
+  out
 }
 utils::globalVariables(c("dx", "dy", "jobs_pt", "jobs_car", "no_pt", "jobs_pt_pct", "origin_dist_centre_km"))

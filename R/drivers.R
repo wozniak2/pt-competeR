@@ -32,19 +32,30 @@ pc_drivers <- function(origins, predictors = c("n_transfers", "walk_share", "dai
     message("pc_drivers: dropped constant predictor(s): ", paste(const, collapse = ", "))
     predictors <- setdiff(predictors, const)
   }
-  xy <- sf::st_coordinates(origins[!origins$no_pt, ][ok, ])
-  lw <- spdep::nb2listw(spdep::knn2nb(spdep::knearneigh(xy, k = k)), style = "W")
   f <- stats::reformulate(predictors, "ratio")
   ols <- stats::lm(f, d)
-  sem <- spatialreg::errorsarlm(f, d, lw, method = "LU")
-  sdm <- spatialreg::lagsarlm(f, d, lw, type = "Durbin", method = "LU")
-  W <- methods::as(lw, "CsparseMatrix")
-  tr <- spatialreg::trW(W, type = "mult")
-  im <- spatialreg::impacts(sdm, tr = tr, R = R)
-  sm <- summary(im, zstats = TRUE, short = TRUE)
-  imp <- data.frame(predictor = predictors, direct = im$res$direct, indirect = im$res$indirect, total = im$res$total,
-                    p_direct = sm$pzmat[, "Direct"], p_indirect = sm$pzmat[, "Indirect"], p_total = sm$pzmat[, "Total"])
-  cmp <- data.frame(model = c("OLS", "SEM", "SDM"), AIC = c(stats::AIC(ols), stats::AIC(sem), stats::AIC(sdm)),
-                    logLik = c(as.numeric(stats::logLik(ols)), as.numeric(stats::logLik(sem)), as.numeric(stats::logLik(sdm))))
+  # spatial models need enough origins: with fewer than ~10 per parameter they are not identified
+  min_n <- max(50, 10 * (2 * length(predictors) + 2))
+  sem <- sdm <- imp <- NULL
+  if (nrow(d) < min_n) {
+    message(sprintf("pc_drivers: %d origins with PT are too few for the spatial models (need %d); OLS only", nrow(d), min_n))
+  } else {
+    xy <- sf::st_coordinates(origins[!origins$no_pt, ][ok, ])
+    lw <- spdep::nb2listw(spdep::knn2nb(spdep::knearneigh(xy, k = k)), style = "W")
+    fit <- tryCatch({
+      sem <- spatialreg::errorsarlm(f, d, lw, method = "LU")
+      sdm <- spatialreg::lagsarlm(f, d, lw, type = "Durbin", method = "LU")
+      tr <- spatialreg::trW(methods::as(lw, "CsparseMatrix"), type = "mult")
+      im <- spatialreg::impacts(sdm, tr = tr, R = R)
+      sm <- summary(im, zstats = TRUE, short = TRUE)
+      imp <- data.frame(predictor = predictors, direct = im$res$direct, indirect = im$res$indirect, total = im$res$total,
+                        p_direct = sm$pzmat[, "Direct"], p_indirect = sm$pzmat[, "Indirect"], p_total = sm$pzmat[, "Total"])
+      TRUE
+    }, error = function(e) { message("pc_drivers: spatial models failed (", conditionMessage(e), "); OLS only"); FALSE })
+    if (!fit) sem <- sdm <- imp <- NULL
+  }
+  mods <- list(OLS = ols, SEM = sem, SDM = sdm); mods <- mods[!vapply(mods, is.null, logical(1))]
+  cmp <- data.frame(model = names(mods), AIC = vapply(mods, stats::AIC, numeric(1)),
+                    logLik = vapply(mods, function(m) as.numeric(stats::logLik(m)), numeric(1)), row.names = NULL)
   list(ols = ols, sem = sem, sdm = sdm, comparison = cmp, impacts = imp, n = nrow(d))
 }

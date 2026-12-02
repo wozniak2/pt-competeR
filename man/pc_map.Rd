@@ -9,7 +9,7 @@ pc_map(
   area,
   title = NULL,
   subtitle = NULL,
-  cell = 200,
+  cell = NULL,
   legend = "bottom"
 )
 }
@@ -22,7 +22,8 @@ pc_map(
 
 \item{subtitle}{Subtitle; \code{NULL} for an automatic one, \code{NA} for none.}
 
-\item{cell}{Grid cell size used for the origins (m).}
+\item{cell}{Size of the origin cells (m); by default taken from the origins
+(200, or more where \code{\link[=pc_cells]{pc_cells()}} merged them).}
 
 \item{legend}{\code{"bottom"}, \code{"right"} or \code{"none"}.}
 }

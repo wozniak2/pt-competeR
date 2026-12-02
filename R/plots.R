@@ -45,11 +45,13 @@ pc_theme <- function(base_size = 11) {
 #' @param area A [pc_area()] object (or `res$area`).
 #' @param title Optional title.
 #' @param subtitle Subtitle; `NULL` for an automatic one, `NA` for none.
-#' @param cell Grid cell size used for the origins (m).
+#' @param cell Size of the origin cells (m); by default taken from the origins
+#'   (200, or more where [pc_cells()] merged them).
 #' @param legend `"bottom"`, `"right"` or `"none"`.
 #' @return A ggplot object.
 #' @export
-pc_map <- function(origins, area, title = NULL, subtitle = NULL, cell = 200, legend = "bottom") {
+pc_map <- function(origins, area, title = NULL, subtitle = NULL, cell = NULL, legend = "bottom") {
+  if (is.null(cell)) cell <- if (!is.null(attr(origins, "cell"))) attr(origins, "cell") else 200
   if (!requireNamespace("ggplot2", quietly = TRUE)) stop("pc_map() needs ggplot2")
   pal <- pc_palette(); lv <- names(pal)
   o <- origins[!is.na(origins$priority) & origins$priority %in% lv, ]
@@ -169,6 +171,11 @@ print.pc_result <- function(x, ...) {
   cli::cli_text("Median PT {s$median_pt_min} min vs car {s$median_car_min} min \u00b7 median ratio {s$median_ratio}")
   cli::cli_text("PT comparable to the car on {.strong {s$pct_pairs_comparable}%} of pairs; ",
                 "{.strong {s$pct_residents_high_priority}%} of residents in high-priority areas")
+  if (!is.null(s$data_quality) && !is.na(s$data_quality)) {
+    msg <- sprintf("Input data %s: %s%% of residents within 1 km of a served stop, car reaches %s%%", s$data_quality,
+                   s$pt_coverage_pct, s$car_coverage_pct)
+    if (s$data_quality == "good") cli::cli_alert_success(msg) else cli::cli_alert_warning(msg)
+  }
   tab <- attr(x$origins, "summary")
   if (!is.null(tab)) {
     tab <- tab[tab$priority != "Low priority", ]

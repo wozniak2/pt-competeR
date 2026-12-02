@@ -120,6 +120,42 @@ pc_unit_summary <- function(origins, units, name_col = "LAU_NAME") {
   out[order(-out$pct_high_priority), ]
 }
 
+#' How complete are the input data?
+#'
+#' Results are only as good as the timetables and street network behind them.
+#' Three checks, over the residents of all origin cells:
+#' * `pt_coverage_pct`: residents within 1 km of a stop with service on the
+#'   routing day. Where the city's own buses and trams are in the GTFS data
+#'   this is typically 85-100%; far lower values mean local feeds are missing
+#'   (only rail, or a regional feed) and most "no PT" results reflect the data,
+#'   not the service.
+#' * `car_coverage_pct`: residents the car reaches within the car limit.
+#' * `pt_reached_pct`: residents with at least one PT itinerary to the city.
+#'
+#' `quality` is `"good"` (PT coverage >= 80% and car coverage >= 95%),
+#' `"partial"` (>= 60% and >= 80%) or `"incomplete"`.
+#'
+#' @param origins Output of [pc_typology()] (or [pc_origins()]).
+#' @param stops Output of [pc_stops()].
+#' @param cells Output of [pc_cells()].
+#' @return A one-row data.frame.
+#' @export
+pc_coverage <- function(origins, stops, cells) {
+  O <- sf::st_transform(cells$origins, sf::st_crs(stops))
+  served <- stops[stops$n_departures > 0, ]
+  near <- if (nrow(served)) {
+    nn <- sf::st_nearest_feature(O, served)
+    as.numeric(sf::st_distance(O, served[nn, ], by_element = TRUE)) <= 1000
+  } else rep(FALSE, nrow(O))
+  w <- O$pop; tot <- sum(w)
+  car_ok <- !as.integer(O$id) %in% attr(origins, "no_car")$from_id
+  pt_ok <- as.integer(O$id) %in% origins$id[!origins$no_pt]
+  pt_cov <- 100 * sum(w[near]) / tot; car_cov <- 100 * sum(w[car_ok]) / tot
+  q <- if (pt_cov >= 80 && car_cov >= 95) "good" else if (pt_cov >= 60 && car_cov >= 80) "partial" else "incomplete"
+  data.frame(pt_coverage_pct = round(pt_cov, 1), car_coverage_pct = round(car_cov, 1),
+             pt_reached_pct = round(100 * sum(w[pt_ok]) / tot, 1), served_stops = nrow(served), quality = q)
+}
+
 #' One-row summary of a city run
 #'
 #' Headline indicators for comparing cities: size, coverage, median times and
@@ -140,8 +176,12 @@ pc_city_summary <- function(res, name = attr(res$area, "name")) {
   pr <- as.character(o$priority)
   hp <- levels(o$priority)[1:2]
   acc <- if (!is.null(o$acc_ratio_60)) stats::weighted.mean(o$acc_ratio_60, w, na.rm = TRUE) else NA_real_
-  data.frame(
+  cov <- if (!is.null(res$coverage)) res$coverage else
+    data.frame(pt_coverage_pct = NA_real_, car_coverage_pct = NA_real_, pt_reached_pct = NA_real_, served_stops = NA_integer_,
+               quality = NA_character_)
+  out <- data.frame(
     city = name,
+    data_quality = cov$quality,
     date = if (!is.null(res$departure)) format(as.Date(res$departure)) else NA_character_,
     region_km2 = round(as.numeric(sf::st_area(res$area$region)) / 1e6),
     core_km2 = round(as.numeric(sf::st_area(res$area$core)) / 1e6),
@@ -158,6 +198,7 @@ pc_city_summary <- function(res, name = attr(res$area, "name")) {
     morans_i = round(unname(attr(o, "moran")$estimate[1]), 3),
     jobs_pt_vs_car_60min = round(acc, 3)
   )
+  cbind(out, cov[, c("pt_coverage_pct", "car_coverage_pct", "pt_reached_pct")])
 }
 
 #' Compare cities

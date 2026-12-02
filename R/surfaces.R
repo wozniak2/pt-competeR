@@ -144,12 +144,15 @@ pc_workplaces <- function(grid, osm, total_jobs, ghs_nres = NULL, scope = c("cor
 #' @param origin_aggregate Same for origins (residents summed, population-
 #'   weighted centroid). This is the main lever on routing time (about
 #'   factor^2), at the cost of a coarser typology.
+#' @param max_origins Upper limit on origins: if a large region (e.g. a
+#'   satellite town whose commuting area is a whole capital region) has more,
+#'   origins are merged into coarser blocks until it fits, with a message.
 #' @return A list of sf points in WGS84 (`origins`, `destinations`, with `id`,
 #'   `pop`/`jobs`, and projected `x`, `y`) and a `kept` table with the share of
 #'   residents and jobs retained.
 #' @export
 pc_cells <- function(grid, min_pop = 10, min_jobs = 50, scope = c("ring_to_core", "all_to_core"),
-                     dest_aggregate = 2L, origin_aggregate = 1L) {
+                     dest_aggregate = 2L, origin_aggregate = 1L, max_origins = 15000) {
   scope <- match.arg(scope)
   crs <- sf::st_crs(grid)
   cell <- attr(grid, "cell"); if (is.null(cell)) cell <- 200
@@ -163,8 +166,15 @@ pc_cells <- function(grid, min_pop = 10, min_jobs = 50, scope = c("ring_to_core"
     d
   }
   o_in <- scope == "all_to_core" | !grid$in_core
-  O <- agg(data.table::data.table(id = grid$cell_id, pop = grid$pop, x = grid$x, y = grid$y)[o_in], "pop", origin_aggregate)
-  O <- O[pop >= min_pop]
+  O0 <- data.table::data.table(id = grid$cell_id, pop = grid$pop, x = grid$x, y = grid$y)[o_in]
+  repeat {
+    O <- agg(data.table::copy(O0), "pop", origin_aggregate)
+    O <- O[pop >= min_pop]
+    if (nrow(O) <= max_origins || origin_aggregate >= 5) break
+    origin_aggregate <- origin_aggregate + 1L
+    message(sprintf("more than %s origins: merging origin cells into %d m blocks", format(max_origins, big.mark = ","),
+                    cell * origin_aggregate))
+  }
   D <- agg(data.table::data.table(id = grid$cell_id, jobs = grid$jobs, x = grid$x, y = grid$y)[grid$in_core], "jobs", dest_aggregate)
   D <- D[jobs >= min_jobs]
   to_sf <- function(d) {
@@ -178,6 +188,7 @@ pc_cells <- function(grid, min_pop = 10, min_jobs = 50, scope = c("ring_to_core"
                      pairs = as.numeric(nrow(O)) * nrow(D))
   message(sprintf("%d origins (%.1f%% of residents), %d destinations (%.1f%% of jobs), %.2f M pairs",
                   kept$origins, kept$pop_kept_pct, kept$destinations, kept$jobs_kept_pct, kept$pairs / 1e6))
-  list(origins = to_sf(O), destinations = to_sf(D), kept = kept)
+  O <- to_sf(O); attr(O, "cell") <- cell * max(1L, origin_aggregate)
+  list(origins = O, destinations = to_sf(D), kept = kept)
 }
 utils::globalVariables("blk")

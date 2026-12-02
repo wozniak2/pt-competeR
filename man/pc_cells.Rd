@@ -10,7 +10,8 @@ pc_cells(
   min_jobs = 50,
   scope = c("ring_to_core", "all_to_core"),
   dest_aggregate = 2L,
-  origin_aggregate = 1L
+  origin_aggregate = 1L,
+  max_origins = 15000
 )
 }
 \arguments{
@@ -30,6 +31,10 @@ at its job-weighted centroid. 1 keeps grid cells.}
 \item{origin_aggregate}{Same for origins (residents summed, population-
 weighted centroid). This is the main lever on routing time (about
 factor^2), at the cost of a coarser typology.}
+
+\item{max_origins}{Upper limit on origins: if a large region (e.g. a
+satellite town whose commuting area is a whole capital region) has more,
+origins are merged into coarser blocks until it fits, with a message.}
 }
 \value{
 A list of sf points in WGS84 (\code{origins}, \code{destinations}, with \code{id},

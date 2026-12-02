@@ -30,7 +30,7 @@ alt="Maps of PT investment priority areas around Poznań, Leipzig, Groningen and
 
 [Installation](#installation) · [Quick start](#quick-start) · [What you get](#what-you-get) ·
 [Comparing cities](#comparing-cities) · [How the inputs are found](#how-the-inputs-are-found) ·
-[The typology](#the-typology) · [Validation](#validation) · [Speed](#speed) ·
+[The typology](#the-typology) · [Validation](#validation) · [How far does it travel?](#how-far-does-it-travel) · [Speed](#speed) ·
 [Your own data](#your-own-data) · [Citation](#citation)
 
 ## Installation
@@ -143,7 +143,7 @@ residents.
 | Residents | GHS-POP 2025, 100 m | `pc_population()` |
 | Jobs | OpenStreetMap non-residential floor area and job-related points of interest, scaled to Eurostat city employment; GHSL building volume where OSM building types are sparse | `total_jobs`, `pc_workplaces()` |
 | Street network | Geofabrik extracts, clipped (and merged across borders) with osmium | `pbf` |
-| Timetables | Mobility Database: current feeds from the publishers; stale and duplicate entries dropped; national feeds added when the city's own feed is missing, clipped to the region | `gtfs` |
+| Timetables | Mobility Database, plus transport.data.gouv.fr for France: current feeds from the publishers; outdated, duplicate and school-only feeds dropped; national feeds added when the city's own feed is missing, clipped to the region | `gtfs` |
 | Routing day | a typical Tuesday–Thursday on which every feed runs | `departure` |
 | Peak car times | distance-band congestion factors (TomTom, Poznań 07:00 peak) | `congestion` |
 
@@ -177,6 +177,54 @@ register, the national topographic database, the business register and detailed 
 
 <p align="center"><img src="man/figures/README-poznan-comparison.png" width="900"
 alt="Published typology for Poznań next to the package's typology from the paper's inputs and from global inputs"></p>
+
+## How far does it travel?
+
+Results are only as good as the open timetables behind them, so every run checks its own input data
+(`pc_coverage()`) and labels it *good*, *partial* or *incomplete*. The labels are printed with the
+results, stored in the city summary, and a warning explains what to do when timetables look incomplete.
+
+To see what that means across Europe, `dev/batch_cities.R` ran `pc_run_city()` on 20 randomly drawn
+cities of 150,000–500,000 residents, with no manual input at all:
+
+| City | Country | Input data | Residents near a served stop | Car reaches | PT comparable (pairs) | Residents in high-priority areas |
+|---|---|---|---:|---:|---:|---:|
+| Lens | France | good | 99 % | 100 % | 0.3 % | 5 % |
+| Magdeburg | Germany | good | 99 % | 100 % | 4.9 % | 9 % |
+| Arnhem | Netherlands | good | 98 % | 100 % | 1.9 % | 4 % |
+| Haarlemmermeer | Netherlands | good | 97 % | 100 % | 1.8 % | 12 % |
+| Sintra | Portugal | good | 93 % | 100 % | 0.5 % | 28 % |
+| Cork | Ireland | good | 92 % | 100 % | 0.4 % | 30 % |
+| Oldenburg | Germany | good | 85 % | 100 % | 1.4 % | 27 % |
+| Reims | France | partial | 75 % | 100 % | 2.1 % | 44 % |
+| Stavanger | Norway | incomplete | 100 % | 3 % | 13.6 % | 2 % |
+| Santander | Spain | incomplete | 59 % | 100 % | 3.5 % | 52 % |
+| Kaunas | Lithuania | incomplete | 50 % | 98 % | 1.5 % | 65 % |
+| Iași | Romania | incomplete | 37 % | 100 % | 1.2 % | 56 % |
+| Bytom | Poland | incomplete | 29 % | 100 % | 10.2 % | 58 % |
+| Bari | Italy | incomplete | 26 % | 100 % | 1.6 % | 68 % |
+| Caserta | Italy | incomplete | 25 % | 100 % | 22.1 % | 64 % |
+| Plzeň | Czechia | incomplete | 15 % | 100 % | 0.7 % | 77 % |
+| Braga | Portugal | incomplete | 8 % | 100 % | 0.3 % | 89 % |
+| Las Rozas de Madrid | Spain | slow | – | – | – | – |
+| Linköping | Sweden | no usable timetables | – | – | – | – |
+| Debrecen | Hungary | no usable timetables | – | – | – | – |
+
+Where the cities' own buses and trams are published openly, the analysis runs end to end from the
+name alone; with the four cities above, 11 of 24 cities give *good* results with no manual input. The
+limiting factor is open timetable data, not the method:
+
+- **Incomplete**: the catalogue has the region's trains or coaches but not the city network (Plzeň,
+  Bytom, Braga, Bari), or the city network needs an API key (Santander). Download the missing feed and
+  pass it with `pc_run_city(..., gtfs = c(...))`; everything else stays automatic.
+- **France** is covered by the national access point transport.data.gouv.fr, which publishes every
+  network: Lens and Reims went from *incomplete* to *good* and *partial* with it.
+- **Stavanger**: the car reaches only 3 % of residents in a fjord region whose roads depend on tunnels
+  and ferries; the run is flagged rather than reported as a PT gap.
+- **Las Rozas de Madrid** shares its commuting area with Madrid (6 million residents): the run is
+  capped at 13,500 merged origin blocks and takes about 50 minutes.
+- **Linköping** and **Debrecen**: no open, current timetable in the catalogue (Sweden publishes
+  behind an API key).
 
 ## Speed
 

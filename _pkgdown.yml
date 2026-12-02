@@ -43,6 +43,7 @@ reference:
       - pc_osm_download
       - pc_osm_clip
       - pc_find_gtfs
+      - pc_tdg_candidates
       - pc_pick_date
       - pc_eurostat_jobs
       - pc_estimate_jobs

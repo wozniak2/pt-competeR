@@ -67,7 +67,9 @@ pc_run <- function(area, dir, pbf, gtfs, departure, total_jobs, osm_pbf = pbf, c
   ghs_pop <- cached("GHS population", pc_ghs_download(area, "pop", file.path(cache_dir, "ghs")))
   ghs_nres <- cached("GHS non-residential volume", pc_ghs_download(area, "nres", file.path(cache_dir, "ghs")))
   osm <- cached("OSM layers", pc_osm_layers(osm_pbf, area, file.path(cache_dir, "osm")))
-  k_grid <- pc_key(area, cell, working_age_share, total_jobs, workplace_args, osm_pbf, ghs_pop, ghs_nres)
+  # keys include the package version, so results saved by an older version are recomputed
+  k_grid <- pc_key(as.character(utils::packageVersion("ptcompeteR")), area, cell, working_age_share, total_jobs,
+                   workplace_args, osm_pbf, ghs_pop, ghs_nres)
   k_cells <- pc_key(k_grid, cells_args)
   k_od <- pc_key(k_cells, pbf, gtfs, departure, route_args)
   k_stops <- pc_key(area, gtfs, as.Date(departure))
@@ -92,17 +94,27 @@ pc_run <- function(area, dir, pbf, gtfs, departure, total_jobs, osm_pbf = pbf, c
     ref <- grid$pop[grid$pop >= 1 & !grid$in_core]
     pc_typology(pc_origins(od, cells, area), stops, pop_reference = ref)
   })
-  drv <- if (drivers) step("drivers", "drivers.rds", pc_key(k_orig), pc_drivers(origins)) else NULL
+  drv <- if (drivers) step("drivers", "drivers.rds", pc_key(k_orig), tryCatch(pc_drivers(origins), error = function(e) {
+    message("drivers skipped: ", conditionMessage(e)); NULL
+  })) else NULL
   # further outputs (seconds): job accessibility per origin, workplace view, municipalities, city summary
   acc <- pc_accessibility(od, cells)
-  keep_attr <- attributes(origins)[c("summary", "moran", "pop_threshold")]
+  keep_attr <- attributes(origins)[c("summary", "moran", "pop_threshold", "no_car", "cell")]
   origins <- merge(origins, acc, by = "id", all.x = TRUE, sort = FALSE)
   for (a in names(keep_attr)) attr(origins, a) <- keep_attr[[a]]
   dest <- pc_destinations(od, cells, area)
   if (is.null(units) && !is.null(attr(area, "urau_code"))) units <- tryCatch(pc_lau(area, cache_dir), error = function(e) NULL)
   unit_sum <- if (!is.null(units)) pc_unit_summary(origins, units) else NULL
+  cov <- pc_coverage(origins, stops, cells)
+  if (cov$quality != "good") {
+    warning(sprintf(paste0("input data look %s: %.0f%% of residents live within 1 km of a stop with service on the routing day ",
+                           "(typically 85-100%% when the city's own buses and trams are in the timetables) and the car reaches %.0f%%. ",
+                           "Many 'no PT' results may reflect missing timetables rather than missing service; ",
+                           "pass the missing GTFS feeds with `gtfs =`."), cov$quality, cov$pt_coverage_pct, cov$car_coverage_pct),
+            call. = FALSE)
+  }
   res <- list(area = area, departure = departure, grid = grid, cells = cells, od = od, stops = stops, origins = origins,
-              destinations = dest, units = unit_sum, drivers = drv, timing = timing)
+              destinations = dest, units = unit_sum, drivers = drv, coverage = cov, timing = timing)
   res$summary <- pc_city_summary(res)
   class(res) <- c("pc_result", "list")
   sf::st_write(origins, file.path(dir, "origins.gpkg"), delete_dsn = TRUE, quiet = TRUE)

@@ -1,4 +1,4 @@
-# ptcompeteR 0.1.0
+# ptcompeteR 0.1.1
 
 First development release.
 
@@ -35,6 +35,19 @@ First development release.
 * Downloads are atomic: an interrupted download never leaves a truncated file in the cache.
 * Rail feeds are kept with as few as two stations in the region; constant predictors are dropped
   from the models; very small regions skip the cluster analysis instead of failing.
+* `pc_coverage()`: every run reports how complete its input data are (residents within 1 km of a
+  stop with service, residents the car reaches) with a quality label, and warns when timetables
+  look incomplete; the label is part of the city summary and the printed result.
+* Origins without any car connection are set aside instead of being counted as "no PT".
+* GTFS: outdated feeds are dropped when current ones exist; the main feed is never dropped; feeds
+  without a coverage box but named after the city are considered; feeds that need an API key are
+  reported; dates written as `YYYY-MM-DD` are normalised.
+* French cities: timetables from the national access point transport.data.gouv.fr
+  (`pc_tdg_candidates()`), matched to the commuting area through INSEE codes; school networks left out.
+* Spatial models are skipped (OLS only) when a region has too few origins; a failing model never
+  stops a run.
+* Very large commuting areas (more than 15,000 origin cells) are routed on merged origin blocks.
+* Saved steps are recomputed after a package update.
 
 ## Method and speed
 

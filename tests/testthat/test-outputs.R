@@ -65,6 +65,25 @@ test_that("charts and map build", {
   expect_s3_class(pc_map(o, t$area), "ggplot")
 })
 
+test_that("origins without a car connection are set aside, not counted as 'no PT'", {
+  t <- toy()
+  od <- t$od[from_id != 3]                       # origin 3 has no car connection at all
+  o <- suppressMessages(pc_origins(od, t$cells, t$area))
+  expect_false(3 %in% o$id)
+  expect_equal(attr(o, "no_car")$from_id, 3L)
+  expect_equal(sum(o$no_pt), 0)
+})
+
+test_that("too many origins are merged into coarser blocks", {
+  area <- pc_area(sf::st_buffer(sf::st_sfc(sf::st_point(c(0, 0)), crs = 32633), 500),
+                  sf::st_buffer(sf::st_sfc(sf::st_point(c(0, 0)), crs = 32633), 6000), crs = 32633)
+  g <- pc_grid(area, 200); g$pop <- ifelse(g$in_core, 0, 50); g$jobs <- ifelse(g$in_core, 100, 0)
+  cl <- suppressMessages(pc_cells(g, max_origins = 400))
+  expect_lte(nrow(cl$origins), 400)
+  expect_gt(attr(cl$origins, "cell"), 200)
+  expect_equal(sum(cl$origins$pop), sum(g$pop[!g$in_core]), tolerance = 1e-6)
+})
+
 test_that("keys change with settings and inputs", {
   expect_false(ptcompeteR:::pc_key(list(min_pop = 10)) == ptcompeteR:::pc_key(list(min_pop = 30)))
   expect_equal(ptcompeteR:::pc_key("a", 1), ptcompeteR:::pc_key("a", 1))
