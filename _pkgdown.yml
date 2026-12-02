@@ -33,7 +33,6 @@ reference:
       - pc_stops
       - pc_typology
       - pc_drivers
-      - pc_map
   - title: Whole workflow
     contents:
       - pc_run
@@ -47,6 +46,12 @@ reference:
       - pc_pick_date
       - pc_eurostat_jobs
       - pc_estimate_jobs
+  - title: Figures
+    contents:
+      - pc_map
+      - pc_plot_distance
+      - pc_plot_cities
+      - pc_palette
   - title: Further outputs
     contents:
       - pc_accessibility

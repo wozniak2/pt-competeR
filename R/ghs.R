@@ -46,20 +46,20 @@ pc_ghs_download <- function(area, product = c("pop", "nres"), dir, epoch = 2025,
   out <- file.path(dir, sprintf("ghs_%s_E%d_clip_%s.tif", product, epoch, pc_key(area)))
   if (file.exists(out)) return(out)
   tiles <- pc_ghs_tiles(area)
-  op <- options(timeout = max(timeout, getOption("timeout"))); on.exit(options(op))
   tifs <- character(0)
   for (t in tiles) {
     url <- pc_ghs_url(product, epoch, t)
     tif <- file.path(dir, sub("\\.zip$", ".tif", basename(url)))
     if (!file.exists(tif)) {
       zf <- file.path(dir, basename(url))
-      ok <- tryCatch({ utils::download.file(url, zf, mode = "wb", quiet = TRUE); TRUE },
-                     error = function(e) FALSE, warning = function(w) FALSE)
-      if (!ok) { unlink(zf); warning("GHSL tile ", t, " not available (ocean or download error); skipped"); next }
+      if (!pc_download(url, zf, timeout = timeout)) {
+        warning("GHSL tile ", t, " not available (ocean or download error); skipped"); next
+      }
       inner <- grep("\\.tif$", utils::unzip(zf, list = TRUE)$Name, value = TRUE)[1]
-      utils::unzip(zf, files = inner, exdir = dir, junkpaths = TRUE)
-      if (basename(inner) != basename(tif)) file.rename(file.path(dir, basename(inner)), tif)
-      unlink(zf)
+      tmp <- tempfile("ghs"); dir.create(tmp)
+      utils::unzip(zf, files = inner, exdir = tmp, junkpaths = TRUE)   # unzip aside, then move into place
+      file.rename(file.path(tmp, basename(inner)), tif)
+      unlink(c(zf, tmp), recursive = TRUE)
     }
     tifs <- c(tifs, tif)
   }

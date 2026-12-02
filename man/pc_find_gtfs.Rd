@@ -28,7 +28,8 @@ the city's country; add neighbours for border regions).}
 \item{max_feed_area}{Largest feed bounding box kept, in square degrees.}
 
 \item{min_stops, min_share}{Minimum stops inside the region, absolute and as
-a share of the best-covering feed.}
+a share of the best-covering feed. Feeds with rail routes need only 2
+stations in the region.}
 
 \item{min_core_density}{If the kept feeds have fewer stops per km2 in the
 core city than this, the city's own transit is missing (for example a

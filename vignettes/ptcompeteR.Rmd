@@ -21,10 +21,18 @@ options(java.parameters = "-Xmx16G")   # before anything starts Java
 library(ptcompeteR)
 
 res <- pc_run_city("Leipzig", cache_dir = "cache")
-res$summary                     # one-row city summary
-attr(res$origins, "summary")    # residents per priority class
+res                             # short summary of the run
 res$units                       # per municipality
 pc_map(res$origins, res$area, title = "Leipzig")
+pc_plot_distance(res)           # PT/car ratio by trip length
+```
+
+Several cities:
+
+```{r}
+runs <- lapply(c("Leipzig", "Groningen", "Livorno"), pc_run_city, cache_dir = "cache")
+cmp <- pc_compare_cities(runs)
+pc_plot_cities(cmp)
 ```
 
 `pc_run_city()` finds the city and its Functional Urban Area (Eurostat), the OpenStreetMap extracts,

@@ -46,14 +46,21 @@ pc_typology <- function(origins, stops, pop_reference = NULL, pop_quantile = 0.8
                               levels = c("No service", "Low", "Medium", "High"))
   # LISA on origins with a ratio
   s <- which(!origins$no_pt)
-  xy <- sf::st_coordinates(origins[s, ])
-  lw <- spdep::nb2listw(spdep::knn2nb(spdep::knearneigh(xy, k = k)), style = "W")
   v <- origins$ratio[s]
-  lm <- spdep::localmoran(v, lw)
-  lag <- spdep::lag.listw(lw, v); m <- mean(v); p <- lm[, 5]
-  lisa <- ifelse(p < alpha & v > m & lag > m, "High-High", ifelse(p < alpha & v < m & lag < m, "Low-Low",
-          ifelse(p < alpha & v > m, "High-Low", ifelse(p < alpha, "Low-High", "Not significant"))))
-  origins$lisa <- "No PT itinerary"; origins$lisa[s] <- lisa
+  lw <- NULL
+  origins$lisa <- "No PT itinerary"
+  if (length(s) > k + 1 && stats::var(v) > 0) {
+    xy <- sf::st_coordinates(origins[s, ])
+    lw <- spdep::nb2listw(spdep::knn2nb(spdep::knearneigh(xy, k = k)), style = "W")
+    lm <- spdep::localmoran(v, lw)
+    lag <- spdep::lag.listw(lw, v); m <- mean(v); p <- lm[, 5]
+    origins$lisa[s] <- ifelse(p < alpha & v > m & lag > m, "High-High", ifelse(p < alpha & v < m & lag < m, "Low-Low",
+                       ifelse(p < alpha & v > m, "High-Low", ifelse(p < alpha, "Low-High", "Not significant"))))
+  } else {
+    warning("only ", length(s), " origins have a PT itinerary: too few for local Moran's I, ",
+            "so the typology covers origins without PT only")
+    origins$lisa[s] <- "Not significant"
+  }
   # classes
   if (is.null(pop_reference)) pop_reference <- origins$pop
   thr <- stats::quantile(pop_reference, pop_quantile, na.rm = TRUE)
@@ -72,7 +79,7 @@ pc_typology <- function(origins, stops, pop_reference = NULL, pop_quantile = 0.8
                                         function(z) c(cells = length(z), residents = sum(z))))
   tab <- data.frame(priority = tab$priority, cells = tab$x[, "cells"], residents = round(tab$x[, "residents"]))
   attr(origins, "summary") <- tab
-  attr(origins, "moran") <- spdep::moran.test(v, lw)
+  attr(origins, "moran") <- if (!is.null(lw)) spdep::moran.test(v, lw) else list(estimate = c(NA_real_))
   attr(origins, "pop_threshold") <- unname(thr)
   origins
 }

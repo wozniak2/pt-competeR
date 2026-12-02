@@ -1,38 +1,3 @@
-#' Map of the investment priority typology
-#'
-#' The view is zoomed to the region's main land area and the origins, so
-#' small offshore islands that belong to a municipality do not shrink the map.
-#'
-#' @param origins Output of [pc_typology()].
-#' @param area A [pc_area()] object.
-#' @param title Optional title.
-#' @param cell Grid cell size used for the origins (m).
-#' @return A ggplot object.
-#' @export
-pc_map <- function(origins, area, title = NULL, cell = 200) {
-  if (!requireNamespace("ggplot2", quietly = TRUE)) stop("pc_map() needs ggplot2")
-  lv <- c("High priority - no nearby stop", "High priority - infrequent service", "Medium priority",
-          "Unexplained car dominance")
-  o <- origins[!is.na(origins$priority) & origins$priority %in% lv, ]
-  o <- sf::st_sf(priority = factor(o$priority, levels = lv),
-                 geometry = sf::st_buffer(sf::st_geometry(o), cell / 2, endCapStyle = "SQUARE"))
-  cols <- stats::setNames(c("#d7191c", "#fdae61", "#1a9641", "#e6c619"), lv)
-  parts <- sf::st_cast(sf::st_union(area$region), "POLYGON")
-  main <- parts[which.max(as.numeric(sf::st_area(parts)))]
-  bb <- sf::st_bbox(c(main, sf::st_geometry(sf::st_buffer(origins, 500))))
-  ggplot2::ggplot() +
-    ggplot2::geom_sf(data = sf::st_sf(geometry = area$region), fill = "grey96", colour = "grey60", linewidth = 0.3) +
-    ggplot2::geom_sf(data = sf::st_sf(geometry = area$core), fill = "grey85", colour = "grey30", linewidth = 0.3) +
-    ggplot2::geom_sf(data = o, ggplot2::aes(fill = priority), colour = NA) +
-    ggplot2::scale_fill_manual(values = cols, name = NULL, drop = FALSE) +
-    ggplot2::coord_sf(xlim = bb[c(1, 3)], ylim = bb[c(2, 4)], expand = TRUE, datum = NA) +
-    ggplot2::ggtitle(title) +
-    ggplot2::theme_void(base_size = 12) +
-    ggplot2::theme(plot.title = ggplot2::element_text(face = "bold", hjust = 0.5), legend.position = "bottom",
-                   legend.direction = "vertical")
-}
-utils::globalVariables("priority")
-
 #' Run the whole workflow for one city
 #'
 #' Chains [pc_ghs_download()], [pc_osm_layers()], [pc_grid()],
@@ -78,12 +43,18 @@ pc_run <- function(area, dir, pbf, gtfs, departure, total_jobs, osm_pbf = pbf, c
   dir.create(cache_dir, showWarnings = FALSE, recursive = TRUE)
   if (!is.null(memory)) options(java.parameters = paste0("-Xmx", memory))
   timing <- list()
-  step <- function(name, file, expr) {
+  # each saved step carries a key of everything it depends on; a step whose inputs or settings
+  # changed is recomputed (and so is everything downstream, because keys are chained)
+  kf <- file.path(dir, "step_keys.rds")
+  keys <- if (file.exists(kf)) readRDS(kf) else list()
+  step <- function(name, file, key, expr) {
     f <- file.path(dir, file)
-    if (file.exists(f)) return(readRDS(f))
+    if (file.exists(f) && identical(keys[[file]], key)) return(readRDS(f))
+    if (file.exists(f)) message("== ", name, ": inputs or settings changed, recomputing")
     t0 <- Sys.time(); message("== ", name)
     v <- force(expr)
     saveRDS(v, f)
+    keys[[file]] <<- key; saveRDS(keys, kf)
     timing[[name]] <<- as.numeric(difftime(Sys.time(), t0, units = "mins"))
     v
   }
@@ -96,23 +67,32 @@ pc_run <- function(area, dir, pbf, gtfs, departure, total_jobs, osm_pbf = pbf, c
   ghs_pop <- cached("GHS population", pc_ghs_download(area, "pop", file.path(cache_dir, "ghs")))
   ghs_nres <- cached("GHS non-residential volume", pc_ghs_download(area, "nres", file.path(cache_dir, "ghs")))
   osm <- cached("OSM layers", pc_osm_layers(osm_pbf, area, file.path(cache_dir, "osm")))
-  grid <- step("surfaces", "grid.rds", {
+  k_grid <- pc_key(area, cell, working_age_share, total_jobs, workplace_args, osm_pbf, ghs_pop, ghs_nres)
+  k_cells <- pc_key(k_grid, cells_args)
+  k_od <- pc_key(k_cells, pbf, gtfs, departure, route_args)
+  k_stops <- pc_key(area, gtfs, as.Date(departure))
+  k_orig <- pc_key(k_od, k_stops, congestion)
+  grid <- step("surfaces", "grid.rds", k_grid, {
     g <- pc_population(pc_grid(area, cell), ghs_pop, working_age_share)
     do.call(pc_workplaces, c(list(grid = g, osm = osm, total_jobs = total_jobs, ghs_nres = ghs_nres), workplace_args))
   })
-  cells <- step("cells", "cells.rds", do.call(pc_cells, c(list(grid = grid), cells_args)))
-  od <- step("routing", "od.rds", {
+  cells <- step("cells", "cells.rds", k_cells, do.call(pc_cells, c(list(grid = grid), cells_args)))
+  od <- step("routing", "od.rds", k_od, {
+    chunks <- file.path(dir, "od_chunks")
+    ck <- file.path(chunks, "key.rds")
+    # chunks of an interrupted run are reused only if they were routed with the same inputs
+    if (dir.exists(chunks) && !(file.exists(ck) && identical(readRDS(ck), k_od))) unlink(chunks, recursive = TRUE)
+    dir.create(chunks, showWarnings = FALSE); saveRDS(k_od, ck)
     net <- pc_network(file.path(cache_dir, paste0("network_", pc_key(pbf, gtfs))), pbf, gtfs, memory = NULL)
-    do.call(pc_route, c(list(network = net, cells = cells, departure = departure,
-                             out_dir = file.path(dir, "od_chunks")), route_args))
+    do.call(pc_route, c(list(network = net, cells = cells, departure = departure, out_dir = chunks), route_args))
   })
   od <- pc_ratio(pc_congestion(od, cells, congestion))   # seconds; not stored
-  stops <- step("stops", "stops.rds", pc_stops(gtfs, as.Date(departure), area))
-  origins <- step("typology", "origins.rds", {
+  stops <- step("stops", "stops.rds", k_stops, pc_stops(gtfs, as.Date(departure), area))
+  origins <- step("typology", "origins.rds", k_orig, {
     ref <- grid$pop[grid$pop >= 1 & !grid$in_core]
     pc_typology(pc_origins(od, cells, area), stops, pop_reference = ref)
   })
-  drv <- if (drivers) step("drivers", "drivers.rds", pc_drivers(origins)) else NULL
+  drv <- if (drivers) step("drivers", "drivers.rds", pc_key(k_orig), pc_drivers(origins)) else NULL
   # further outputs (seconds): job accessibility per origin, workplace view, municipalities, city summary
   acc <- pc_accessibility(od, cells)
   keep_attr <- attributes(origins)[c("summary", "moran", "pop_threshold")]
@@ -124,6 +104,7 @@ pc_run <- function(area, dir, pbf, gtfs, departure, total_jobs, osm_pbf = pbf, c
   res <- list(area = area, departure = departure, grid = grid, cells = cells, od = od, stops = stops, origins = origins,
               destinations = dest, units = unit_sum, drivers = drv, timing = timing)
   res$summary <- pc_city_summary(res)
+  class(res) <- c("pc_result", "list")
   sf::st_write(origins, file.path(dir, "origins.gpkg"), delete_dsn = TRUE, quiet = TRUE)
   sf::st_write(dest, file.path(dir, "destinations.gpkg"), delete_dsn = TRUE, quiet = TRUE)
   if (!is.null(unit_sum)) {

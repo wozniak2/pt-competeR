@@ -74,10 +74,8 @@ utils::globalVariables(c("residents_pt", "residents_car", "residents_comparable"
 pc_lau <- function(area, cache_dir = "ptcompeteR_cache") {
   dir <- file.path(cache_dir, "eurostat"); dir.create(dir, showWarnings = FALSE, recursive = TRUE)
   f <- file.path(dir, "LAU_RG_01M_2021_4326.gpkg")
-  if (!file.exists(f)) {
-    op <- options(timeout = max(1800, getOption("timeout"))); on.exit(options(op))
-    utils::download.file("https://gisco-services.ec.europa.eu/distribution/v2/lau/gpkg/LAU_RG_01M_2021_4326.gpkg",
-                         f, mode = "wb", quiet = TRUE)
+  if (!file.exists(f) && !pc_download("https://gisco-services.ec.europa.eu/distribution/v2/lau/gpkg/LAU_RG_01M_2021_4326.gpkg", f)) {
+    stop("could not download the Eurostat municipal boundaries")
   }
   bb <- sf::st_as_text(sf::st_as_sfc(sf::st_bbox(sf::st_transform(area$region, 4326))))
   u <- sf::st_read(f, wkt_filter = bb, quiet = TRUE)
@@ -167,5 +165,9 @@ pc_city_summary <- function(res, name = attr(res$area, "name")) {
 #' @return A data.frame with one row per city (see [pc_city_summary()]).
 #' @export
 pc_compare_cities <- function(runs) {
-  do.call(rbind, Map(function(r, n) pc_city_summary(r, n), runs, names(runs)))
+  nm <- if (is.null(names(runs))) rep(NA_character_, length(runs)) else names(runs)
+  do.call(rbind, Map(function(r, n) {
+    own <- attr(r$area, "name")
+    pc_city_summary(r, if (!is.null(own)) own else n)
+  }, runs, nm))
 }

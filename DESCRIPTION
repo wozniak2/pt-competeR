@@ -19,6 +19,7 @@ Roxygen: list(markdown = TRUE)
 Depends:
     R (>= 4.1)
 Imports:
+    cli,
     data.table,
     exactextractr,
     httr,

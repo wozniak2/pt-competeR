@@ -107,7 +107,12 @@ pc_workplaces <- function(grid, osm, total_jobs, ghs_nres = NULL, scope = c("cor
     b <- pc_zonal_sum(ghs_nres, grid)
   } else b <- unname(b_osm)
   b[!in_scope] <- 0; p[!in_scope] <- 0
-  sb <- sum(b); sp <- sum(p)
+  if (sum(b) == 0 && src == "osm" && !is.null(ghs_nres)) {    # no non-residential OSM building at all
+    src <- "ghs"; b <- pc_zonal_sum(ghs_nres, grid); b[!in_scope] <- 0
+  }
+  if (sum(b) == 0 && sum(p) == 0) stop("no workplace information (OSM buildings, POIs or GHSL) in the core")
+  if (sum(b) == 0) poi_share <- 1
+  sb <- max(sum(b), 1); sp <- sum(p)
   if (sp == 0) { poi_share <- 0; sp <- 1 }
   grid$bld <- b; grid$poi <- p
   grid$jobs <- total_jobs * ((1 - poi_share) * b / sb + poi_share * p / sp)

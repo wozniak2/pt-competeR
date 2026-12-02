@@ -2,7 +2,7 @@
 # Run dev/compare_paper.R and dev/poznan_full.R B first. Usage: Rscript dev/compare_maps.R
 source("dev/poznan_inputs.R")
 lv <- c("High priority - no nearby stop", "High priority - infrequent service", "Medium priority", "Unexplained car dominance")
-cols <- c("#d7191c", "#fdae61", "#1a9641", "#e6c619"); names(cols) <- lv
+cols <- pc_palette()
 norm <- function(x) gsub(" — | – ", " - ", as.character(x))
 sq <- function(o, lab) {
   o <- st_transform(o, area$crs)
@@ -22,8 +22,8 @@ d$panel <- factor(d$panel, levels = unique(d$panel))
 res_tab <- aggregate(rep(1, nrow(d)), list(panel = d$panel, priority = d$priority), sum)
 print(res_tab)
 p <- ggplot2::ggplot() +
-  ggplot2::geom_sf(data = st_sf(geometry = area$region), fill = "grey96", colour = "grey60", linewidth = 0.3) +
-  ggplot2::geom_sf(data = st_sf(geometry = area$core), fill = "grey85", colour = "grey30", linewidth = 0.3) +
+  ggplot2::geom_sf(data = st_sf(geometry = area$region), fill = "#f2f1ee", colour = "#b9b7b0", linewidth = 0.3) +
+  ggplot2::geom_sf(data = st_sf(geometry = area$core), fill = "#dddbd5", colour = "#6f6d67", linewidth = 0.35) +
   ggplot2::geom_sf(data = d, ggplot2::aes(fill = priority), colour = NA) +
   ggplot2::scale_fill_manual(values = cols, name = NULL, drop = FALSE) +
   ggplot2::facet_wrap(~panel, nrow = 1) +

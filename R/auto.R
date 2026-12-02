@@ -64,8 +64,9 @@ pc_find_city_eurostat <- function(city, country, cache_dir) {
   dir <- file.path(cache_dir, "eurostat"); dir.create(dir, showWarnings = FALSE, recursive = TRUE)
   get <- function(f) {
     p <- file.path(dir, f)
-    if (!file.exists(p)) utils::download.file(paste0("https://gisco-services.ec.europa.eu/distribution/v2/urau/gpkg/", f),
-                                              p, mode = "wb", quiet = TRUE)
+    if (!file.exists(p) && !pc_download(paste0("https://gisco-services.ec.europa.eu/distribution/v2/urau/gpkg/", f), p)) {
+      stop("could not download the Eurostat boundary file ", f)
+    }
     sf::st_read(p, quiet = TRUE)
   }
   cities <- get("URAU_RG_100K_2021_4326_CITIES.gpkg")
@@ -154,7 +155,7 @@ pc_fua <- function(cache_dir) {
     url <- paste0("https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/GHSL/GHS_FUA_UCDB2015_GLOBE_R2019A/V1-0/",
                   "GHS_FUA_UCDB2015_GLOBE_R2019A_54009_1K_V1_0.zip")
     zf <- tempfile(fileext = ".zip")
-    utils::download.file(url, zf, mode = "wb", quiet = TRUE)
+    if (!pc_download(url, zf)) stop("could not download the GHSL Functional Urban Areas")
     utils::unzip(zf, files = basename(gp), exdir = dir)
     unlink(zf)
   }
@@ -180,12 +181,11 @@ pc_osm_download <- function(area, cache_dir = "ptcompeteR_cache", max_gb = 2) {
   reg <- sf::st_transform(sf::st_sf(geometry = area$region), 4326)
   m <- osmextract::oe_match(reg, provider = "geofabrik", quiet = TRUE)
   parts <- pc_geofabrik_cover(reg)
-  op <- options(timeout = max(3600, getOption("timeout"))); on.exit(options(op))
   get <- function(url, size) {
     f <- file.path(dir, paste0("geofabrik_", basename(url)))
     if (!file.exists(f)) {
       message(sprintf("downloading %s (%.0f MB)", url, size / 1e6))
-      utils::download.file(url, f, mode = "wb", quiet = TRUE)
+      if (!pc_download(url, f)) stop("could not download ", url)
     }
     f
   }
@@ -291,7 +291,8 @@ pc_osm_clip <- function(pbf, area, dir = dirname(pbf), buffer_km = 5) {
 #'   the city's country; add neighbours for border regions).
 #' @param max_feed_area Largest feed bounding box kept, in square degrees.
 #' @param min_stops,min_share Minimum stops inside the region, absolute and as
-#'   a share of the best-covering feed.
+#'   a share of the best-covering feed. Feeds with rail routes need only 2
+#'   stations in the region.
 #' @param min_core_density If the kept feeds have fewer stops per km2 in the
 #'   core city than this, the city's own transit is missing (for example a
 #'   regional feed is no longer published) and national feeds of the country
@@ -311,8 +312,8 @@ pc_find_gtfs <- function(area, cache_dir = "ptcompeteR_cache", countries = attr(
   dir <- file.path(cache_dir, "gtfs"); dir.create(dir, showWarnings = FALSE, recursive = TRUE)
   cat_f <- file.path(dir, "mobility_database_sources.csv")
   if (!file.exists(cat_f) || difftime(Sys.time(), file.mtime(cat_f), units = "days") > 7) {
-    utils::download.file("https://storage.googleapis.com/storage/v1/b/mdb-csv/o/sources.csv?alt=media",
-                         cat_f, mode = "wb", quiet = TRUE)
+    ok <- pc_download("https://storage.googleapis.com/storage/v1/b/mdb-csv/o/sources.csv?alt=media", cat_f)
+    if (!ok && !file.exists(cat_f)) stop("could not download the Mobility Database catalogue")
   }
   m <- data.table::fread(cat_f, encoding = "UTF-8")
   bb <- pc_bbox_ll(area)
@@ -327,11 +328,9 @@ pc_find_gtfs <- function(area, cache_dir = "ptcompeteR_cache", countries = attr(
   core <- sf::st_transform(area$core, 4326)
   core_km2 <- as.numeric(sf::st_area(area$core)) / 1e6
   reg_area <- (bb[3] - bb[1]) * (bb[4] - bb[2])
-  op <- options(timeout = max(1800, getOption("timeout"))); on.exit(options(op))
-  dl <- function(url, f) {
-    ok <- tryCatch({ utils::download.file(url, f, mode = "wb", quiet = TRUE); TRUE },
-                   error = function(e) FALSE, warning = function(w) FALSE)
-    ok <- ok && file.exists(f) && tryCatch(length(utils::unzip(f, list = TRUE)$Name) > 0, error = function(e) FALSE)
+  dl <- function(url, f) {                   # a feed counts only if it is a readable zip
+    ok <- pc_download(url, f, timeout = 1800) &&
+      tryCatch(length(utils::unzip(f, list = TRUE)$Name) > 0, error = function(e) FALSE)
     if (!ok) unlink(f)
     ok
   }
@@ -355,10 +354,12 @@ pc_find_gtfs <- function(area, cache_dir = "ptcompeteR_cache", countries = attr(
       inside <- lengths(sf::st_intersects(p, reg)) > 0
       n <- sum(inside)
       n_core <- sum(lengths(sf::st_intersects(p[inside, ], core)) > 0)
+      rt <- tryCatch(pc_gtfs_read(f, "routes", select = list(routes = "route_type"))$routes$route_type, error = function(e) NULL)
+      rail <- any(suppressWarnings(as.integer(rt)) %in% c(1:2, 100:199, 400:405))
       # signature of the stops in the region, to drop catalogue entries pointing to the same data
       sig <- if (n) unname(tools::md5sum(textConnection_file(sort(paste(st$stop_lat[inside], st$stop_lon[inside]))))) else ""
       out[[length(out) + 1]] <- data.frame(id = mm$mdb_source_id[i], provider = mm$provider[i], stops_in_region = n,
-                                           stops_in_core = n_core, feed_area = mm$feed_area[i], path = f, sig = sig)
+                                           stops_in_core = n_core, rail = rail, feed_area = mm$feed_area[i], path = f, sig = sig)
     }
     do.call(rbind, out)
   }
@@ -375,7 +376,9 @@ pc_find_gtfs <- function(area, cache_dir = "ptcompeteR_cache", countries = attr(
     }
   }
   if (is.null(res) || !nrow(res)) stop("no usable GTFS feed found for this region; pass gtfs files yourself")
-  res <- res[res$stops_in_region >= max(min_stops, min_share * max(res$stops_in_region)), ]
+  # rail feeds have few stations in a region but carry the fastest links, so 2 stations are enough
+  res <- res[res$stops_in_region >= max(min_stops, min_share * max(res$stops_in_region)) |
+               (res$rail & res$stops_in_region >= 2), ]
   dup <- duplicated(res$sig)
   if (any(dup)) message("dropped duplicate feed(s): ", paste(res$provider[dup], collapse = ", "))
   res <- res[!dup, ]

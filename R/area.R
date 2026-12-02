@@ -49,15 +49,32 @@ pc_utm_crs <- function(x) {
   sf::st_crs(if (lat >= 0) 32600 + zone else 32700 + zone)
 }
 
+# download to a temporary name and rename only when complete, so an interrupted download never
+# leaves a truncated file that later runs would take for a cached one
+pc_download <- function(url, dest, timeout = 3600) {
+  op <- options(timeout = max(timeout, getOption("timeout"))); on.exit(options(op))
+  part <- paste0(dest, ".part")
+  unlink(part)
+  ok <- tryCatch({ utils::download.file(url, part, mode = "wb", quiet = TRUE) == 0 },
+                 error = function(e) FALSE, warning = function(w) FALSE)
+  if (ok && file.exists(part) && file.size(part) > 0) {
+    file.rename(part, dest)
+    return(TRUE)
+  }
+  unlink(part)
+  FALSE
+}
+
 # short key identifying input files (name, size, modification time) and/or an area
 pc_key <- function(...) {
   parts <- lapply(list(...), function(x) {
     if (inherits(x, "pc_area")) return(paste(round(pc_bbox_ll(x), 5), collapse = ","))
-    if (is.character(x) && all(file.exists(x))) {
+    if (is.character(x) && length(x) && all(file.exists(x))) {
       fi <- file.info(x)
       return(paste(basename(x), fi$size, as.numeric(fi$mtime), collapse = ";"))
     }
-    paste(x, collapse = ",")
+    if (inherits(x, "POSIXt") || inherits(x, "Date")) return(format(x, "%Y-%m-%d %H:%M:%S"))
+    paste(deparse(x, control = c("keepNA", "keepInteger")), collapse = "")
   })
   f <- tempfile(); on.exit(unlink(f))
   writeLines(paste(unlist(parts), collapse = "|"), f)

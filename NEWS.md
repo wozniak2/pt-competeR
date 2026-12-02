@@ -21,6 +21,21 @@ First development release.
 * Per city: `pc_city_summary()` and `pc_compare_cities()`.
 * Drivers of the ratio: OLS, spatial error and spatial Durbin models (`pc_drivers()`).
 
+## Figures and console
+
+* `pc_map()` with a colour-blind-safe palette (`pc_palette()`, validated with all four classes on
+  screen), a scale bar and a summary subtitle; `pc_plot_distance()` (PT/car ratio by trip length);
+  `pc_plot_cities()` (cities compared on four indicators).
+* Run results print as a short summary.
+
+## Robustness
+
+* Saved steps carry a key of their inputs and settings, so changing a setting recomputes only what
+  depends on it; interrupted routing resumes only with the same inputs.
+* Downloads are atomic: an interrupted download never leaves a truncated file in the cache.
+* Rail feeds are kept with as few as two stations in the region; constant predictors are dropped
+  from the models; very small regions skip the cluster analysis instead of failing.
+
 ## Method and speed
 
 * Population from GHS-POP; jobs from OSM non-residential buildings and points of interest, with GHSL
