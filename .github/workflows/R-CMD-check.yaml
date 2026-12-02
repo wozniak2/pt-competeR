@@ -1,4 +1,6 @@
-# R CMD check on Linux, macOS and Windows for every push and pull request.
+# R CMD check for every push and pull request. Linux only while the repository is private
+# (macOS minutes count 10x and Windows 2x against the private Actions quota); add the two
+# commented rows back when the repository goes public.
 name: R-CMD-check
 
 on:
@@ -19,8 +21,8 @@ jobs:
       matrix:
         config:
           - {os: ubuntu-latest,  r: 'release'}
-          - {os: macos-latest,   r: 'release'}
-          - {os: windows-latest, r: 'release'}
+          # - {os: macos-latest,   r: 'release'}
+          # - {os: windows-latest, r: 'release'}
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       R_KEEP_PKG_SOURCE: yes
