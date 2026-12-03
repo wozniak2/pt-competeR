@@ -829,6 +829,8 @@ pc_gtfs_clip <- function(path, area, dir) {
   wr(stops, "stops"); wr(st, "stop_times"); wr(trips, "trips"); wr(routes, "routes"); wr(cal, "calendar")
   wr(cd, "calendar_dates"); wr(tr, "transfers"); wr(fq, "frequencies")
   ag <- utils::unzip(path, files = grep("agency.txt$", utils::unzip(path, list = TRUE)$Name, value = TRUE), exdir = src, junkpaths = TRUE)
+  # zip() works from inside `root`, so the archive needs an absolute path
+  out <- file.path(normalizePath(dir, winslash = "/"), basename(out))
   zip::zip(out, files = list.files(src), root = src)
   out
 }
@@ -927,6 +929,11 @@ pc_run_city <- function(city, country = NULL, dir = NULL, cache_dir = "ptcompete
                         congestion = pc_congestion_poznan(), ...) {
   started <- Sys.time()
   if (is.null(dir)) dir <- file.path("ptcompeteR_runs", gsub("[^A-Za-z0-9]+", "_", iconv(city, to = "ASCII//TRANSLIT")))
+  # absolute paths: some steps (zip, Java) do not run from the R working directory
+  dir.create(cache_dir, showWarnings = FALSE, recursive = TRUE)
+  cache_dir <- normalizePath(cache_dir, winslash = "/")
+  dir.create(dir, showWarnings = FALSE, recursive = TRUE)
+  dir <- normalizePath(dir, winslash = "/")
   cli::cli_rule(left = paste("ptcompeteR \u2014", city))
   cli::cli_alert_info("a first run takes a few minutes (more when a country's map and timetables are downloaded for the first time); a repeat run takes seconds")
   if (is.null(area)) {

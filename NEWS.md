@@ -50,6 +50,8 @@ First development release.
 * Saved steps carry a key of their inputs and settings, so changing a setting recomputes only what
   depends on it; interrupted routing resumes only with the same inputs.
 * Downloads are atomic: an interrupted download never leaves a truncated file in the cache.
+* A relative `cache_dir` (e.g. `"cache"`) works: paths are made absolute before timetables are
+  clipped and zipped.
 * Rail feeds are kept with as few as two stations in the region; constant predictors are dropped
   from the models; very small regions skip the cluster analysis instead of failing.
 * `pc_coverage()`: every run reports how complete its input data are (residents within 1 km of a

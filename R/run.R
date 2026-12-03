@@ -45,6 +45,9 @@ pc_run <- function(area, dir, pbf, gtfs, departure, total_jobs, osm_pbf = pbf, c
                    drivers = TRUE, gwr = TRUE, memory = "16G", cache_dir = file.path(dir, "inputs"), units = NULL, started = Sys.time()) {
   dir.create(dir, showWarnings = FALSE, recursive = TRUE)
   dir.create(cache_dir, showWarnings = FALSE, recursive = TRUE)
+  # absolute paths: some steps (zip, Java) do not run from the R working directory
+  cache_dir <- normalizePath(cache_dir, winslash = "/")
+  dir <- normalizePath(dir, winslash = "/")
   if (!is.null(memory)) options(java.parameters = paste0("-Xmx", memory))
   timing <- list()
   # each saved step carries a key of everything it depends on; a step whose inputs or settings
