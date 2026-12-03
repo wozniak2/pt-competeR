@@ -16,7 +16,8 @@ pc_run_city(
   departure = NULL,
   total_jobs = NULL,
   time = "07:00:00",
-  congestion = pc_congestion_poznan(),
+  congestion = "auto",
+  refresh = FALSE,
   ...
 )
 }
@@ -38,10 +39,19 @@ miss it; see \code{\link[=pc_gtfs_hint]{pc_gtfs_hint()}}). Use \code{gtfs} inste
 
 \item{time}{Departure time of day.}
 
-\item{congestion}{Car peak factors for \code{\link[=pc_congestion]{pc_congestion()}}. Default: the
-distance-band factors measured with TomTom for Poznan's 07:00 peak
-(x0.99-1.25), a moderate European morning peak. Pass your own factors, a
-single number, or \code{NULL} for free-flow car times.}
+\item{congestion}{Car peak factors for \code{\link[=pc_congestion]{pc_congestion()}}. Default \code{"auto"}:
+measured for the city with TomTom (\code{\link[=pc_congestion_tomtom]{pc_congestion_tomtom()}}) when a TomTom
+API key is set (\code{\link[=pc_tomtom_key]{pc_tomtom_key()}}; the free tier is enough), otherwise
+the distance-band factors measured with TomTom for Poznan's 07:00 peak
+(x0.99-1.25), a moderate European morning peak. Pass \code{"tomtom"}, your own
+factors, a single number, or \code{NULL} for free-flow car times.}
+
+\item{refresh}{A repeat run of a city reuses the timetables, routing day and
+number of jobs of its previous run (saved in \code{dir}), so its results come
+from the saved steps in seconds. \code{TRUE} looks for current timetables and
+a new routing day instead (the city is then routed again). The previous
+inputs are also replaced when their files are gone or no longer run on
+the routing day.}
 
 \item{...}{Further arguments to \code{\link[=pc_run]{pc_run()}} (e.g. \code{cells_args}).}
 }

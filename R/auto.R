@@ -328,7 +328,14 @@ pc_osm_download <- function(area, cache_dir = pc_cache_dir(), max_gb = 2) {
     f
   }
   osmium <- pc_osmium()
-  if (!is.null(parts) && nrow(parts) > 1 && nzchar(osmium) && sum(parts$pbf_file_size) < m$file_size) {
+  smaller <- !is.null(parts) && sum(parts$pbf_file_size) < m$file_size
+  if (smaller && nrow(parts) == 1) return(pc_osm_clip(get(parts$pbf[1], parts$pbf_file_size[1]), area, dir))
+  if (smaller && nrow(parts) > 1 && !nzchar(osmium)) {
+    message(sprintf("the region is covered by %d smaller extracts (%s, %.0f MB in all) instead of %s (%.0f MB); ",
+                    nrow(parts), paste(parts$id, collapse = ", "), sum(parts$pbf_file_size) / 1e6, basename(m$url), m$file_size / 1e6),
+            "install osmium to combine them (see ?pc_osm_clip)")
+  }
+  if (smaller && nrow(parts) > 1 && nzchar(osmium)) {
     if (sum(parts$pbf_file_size) > max_gb * 1e9) stop("the OSM extracts covering the region exceed max_gb")
     out <- file.path(dir, sprintf("clip_%s.osm.pbf", pc_key(paste(parts$id, collapse = "+"), area)))
     if (file.exists(out)) return(out)
@@ -361,8 +368,12 @@ pc_geofabrik_cover <- function(reg) {
     r <- sf::st_transform(r, crs)
     hit <- sf::st_make_valid(sf::st_transform(hit, crs))
     ar <- as.numeric(sf::st_area(r))
-    for (lv in sort(unique(hit$level), decreasing = TRUE)) {
-      s <- hit[hit$level == lv, ]
+    # first only zones without subregions in the region (osmextract lists England and its counties
+    # at the same level), then all zones, finest level first
+    leaf <- !hit$id %in% hit$parent
+    for (pass in c(TRUE, FALSE)) for (lv in sort(unique(hit$level), decreasing = TRUE)) {
+      s <- hit[hit$level == lv & (leaf | !pass), ]
+      if (!nrow(s)) next
       share <- as.numeric(sf::st_area(sf::st_intersection(sf::st_geometry(s), r))) / ar
       s <- s[order(-share), ]
       # greedy: add zones by the share of the region they cover until it is covered
@@ -446,8 +457,13 @@ pc_osm_clip <- function(pbf, area, dir = dirname(pbf), buffer_km = 5) {
 #'   (up to 5,000 square degrees) are added and clipped.
 #' @param exclude Optional Mobility Database ids to skip.
 #' @param max_age_days Re-download cached feeds older than this.
+#' @param shift_outdated When the only timetable of the core city's own network
+#'   is outdated (its publisher's link gave no current one), use its last timetable,
+#'   moved forward by whole weeks into the period of the current feeds (days of
+#'   the week kept), with a warning. `FALSE` drops it instead.
 #' @return A data.frame of kept feeds with `id`, `provider`, `stops_in_region`,
-#'   service period `from`/`to` and `path` (clipped where needed).
+#'   service period `from`/`to`, `path` (clipped where needed) and `shifted`
+#'   (an outdated timetable moved forward, see `shift_outdated`).
 #' @details Feeds are downloaded from the publisher's own link where it is
 #'   open (the current timetable), else from the catalogue's copy. Feeds that
 #'   never run at the same time as the main feed (the one with most stops in
@@ -461,7 +477,7 @@ pc_osm_clip <- function(pbf, area, dir = dirname(pbf), buffer_km = 5) {
 #' }
 pc_find_gtfs <- function(area, cache_dir = pc_cache_dir(), countries = attr(area, "country_code"),
                          max_feed_area = 500, min_stops = 10, min_share = 0.02, min_core_density = 2,
-                         exclude = NULL, max_age_days = 14) {
+                         exclude = NULL, max_age_days = 14, shift_outdated = TRUE) {
   dir <- file.path(cache_dir, "gtfs"); dir.create(dir, showWarnings = FALSE, recursive = TRUE)
   cat_f <- file.path(dir, "mobility_database_sources.csv")
   if (!file.exists(cat_f) || difftime(Sys.time(), file.mtime(cat_f), units = "days") > 7) {
@@ -476,7 +492,7 @@ pc_find_gtfs <- function(area, cache_dir = pc_cache_dir(), countries = attr(area
   overlap <- m$location.bounding_box.minimum_longitude <= bb[3] & m$location.bounding_box.maximum_longitude >= bb[1] &
     m$location.bounding_box.minimum_latitude <= bb[4] & m$location.bounding_box.maximum_latitude >= bb[2]
   # some feeds have no coverage box in the catalogue: take those named after the city
-  city <- attr(area, "name")
+  city <- attr(area, "name", exact = TRUE)
   norm <- function(x) tolower(gsub("[^A-Za-z]", "", iconv(x, "UTF-8", "ASCII//TRANSLIT")))
   named <- if (!is.null(city) && nzchar(norm(city))) {
     is.na(overlap) & (grepl(norm(city), norm(m$location.municipality), fixed = TRUE) |
@@ -572,7 +588,42 @@ pc_find_gtfs <- function(area, cache_dir = pc_cache_dir(), countries = attr(area
   current <- !is.na(res$to) & res$to >= Sys.Date() - 30
   if (any(current) && any(!current & !is.na(res$to))) {
     old <- !current & !is.na(res$to)
-    message("dropped outdated feed(s): ", paste(sprintf("%s (ended %s)", res$provider[old], res$to[old]), collapse = ", "))
+    # an outdated feed that served more of the core city than all current ones together was the
+    # city's own network: its publisher's link did not give a current timetable (e.g. it refuses
+    # scripts). Its last timetable is used instead, moved forward by whole weeks (days of the week
+    # kept) into the period of the current feeds; the user can add the current one by hand.
+    res$shifted <- FALSE
+    lost <- which(old & res$stops_in_core > sum(res$stops_in_core[!old]))
+    if (length(lost)) {
+      lost <- lost[order(-res$stops_in_core[lost])]
+      u <- m$urls.direct_download[match(res$id[lost], m$mdb_source_id)]
+      u <- unique(u[!is.na(u) & nzchar(u)])
+      where <- if (length(u)) paste0(" from ", paste(u, collapse = " or ")) else paste0(" (", pc_gtfs_hint(countries[1]), ")")
+      # the most recent of the outdated timetables of that network
+      near <- lost[res$stops_in_core[lost] >= 0.5 * res$stops_in_core[lost[1]]]
+      i <- near[which.max(res$to[near])]
+      if (shift_outdated) {
+        lo <- max(c(res$from[!old], Sys.Date()), na.rm = TRUE)
+        hi <- suppressWarnings(min(res$to[!old], na.rm = TRUE))
+        target <- if (is.finite(hi) && hi >= lo) min(lo + 7, hi) else lo + 7
+        wk <- max(1, ceiling(as.numeric(target - res$to[i]) / 7))
+        ended <- res$to[i]
+        res$path[i] <- pc_gtfs_shift(res$path[i], 7 * wk, dir)
+        res$from[i] <- res$from[i] + 7 * wk; res$to[i] <- res$to[i] + 7 * wk
+        res$shifted[i] <- TRUE
+        old[i] <- FALSE
+        warning(sprintf(paste0("no current timetable of %s, the city's own network, could be downloaded (the latest found ended %s). ",
+                               "Its last timetable is used, moved forward by %d weeks with the days of the week kept; service may ",
+                               "have changed since. For exact results download the current GTFS in a browser%s and pass it with ",
+                               "`extra_gtfs =`."), res$provider[i], ended, wk, where), call. = FALSE)
+        res$provider[i] <- sprintf("%s (timetable ended %s, moved %d weeks)", res$provider[i], ended, wk)
+      } else {
+        warning(sprintf(paste0("the city's own network is missing: the timetable found for %s (%d stops in the core city) ended %s. ",
+                               "Download the current GTFS in a browser%s and pass it with `extra_gtfs =`; until then most residents ",
+                               "will appear to have no PT."), res$provider[i], res$stops_in_core[i], res$to[i], where), call. = FALSE)
+      }
+    }
+    if (any(old)) message("dropped outdated feed(s): ", paste(sprintf("%s (ended %s)", res$provider[old], res$to[old]), collapse = ", "))
     res <- res[!old, ]
   } else if (!any(current)) {
     warning("all GTFS feeds found for this region are outdated (latest service ends ", max(res$to, na.rm = TRUE),
@@ -585,6 +636,7 @@ pc_find_gtfs <- function(area, cache_dir = pc_cache_dir(), countries = attr(area
   if (any(!keep)) message("dropped feed(s) not running when ", res$provider[main], " runs: ",
                           paste(sprintf("%s (%s to %s)", res$provider[!keep], res$from[!keep], res$to[!keep]), collapse = ", "))
   res <- res[keep, ]
+  if (is.null(res$shifted)) res$shifted <- rep(FALSE, nrow(res))
   # clip national feeds to the region; also rewrite feeds with non-standard dates (YYYY-MM-DD)
   big <- res$feed_area > 10 * reg_area | vapply(res$path, pc_gtfs_dashed_dates, logical(1))
   for (i in which(big)) res$path[i] <- pc_gtfs_clip(res$path[i], area, dir)
@@ -671,11 +723,11 @@ pc_edp_candidates <- function(area, cache_dir = pc_cache_dir(), countries = attr
   lau <- tryCatch(pc_lau(area, cache_dir)$LAU_NAME, error = function(e) character(0))
   generic <- c("miasto", "gmina", "comune", "municipio", "mesto", "obec", "stadt", "gemeinde", "savivaldybe", "rajono",
                "miesto", "kommune", "kommun", "concelho", "municipiul", "orasul")
-  words <- unique(c(attr(area, "name"), unlist(strsplit(lau, "[ ,/()-]+"))))
+  words <- unique(c(attr(area, "name", exact = TRUE), unlist(strsplit(lau, "[ ,/()-]+"))))
   words <- words[nchar(words) >= 5]
   wn <- unique(tolower(iconv(words, "UTF-8", "ASCII//TRANSLIT")))
   wn <- setdiff(wn[!is.na(wn)], generic)
-  city <- tolower(iconv(attr(area, "name"), "UTF-8", "ASCII//TRANSLIT"))
+  city <- tolower(iconv(attr(area, "name", exact = TRUE), "UTF-8", "ASCII//TRANSLIT"))
   rows <- list()
   for (cc in tolower(countries)) {
     f <- file.path(dir, sprintf("edp_gtfs_%s.rds", cc))
@@ -819,6 +871,44 @@ pc_gtfs_range <- function(path) {
   }
   if (all(is.infinite(r))) r <- c(NA_real_, NA_real_)
   r
+}
+
+# move every service date of a feed forward by `days` (a multiple of 7 keeps the days of the week)
+pc_gtfs_shift <- function(path, days, dir) {
+  out <- file.path(normalizePath(dir, winslash = "/"), sprintf("shift_%s_%d.zip", pc_key(path), days))
+  if (file.exists(out)) return(out)
+  src <- tempfile("gtfss"); dir.create(src); on.exit(unlink(src, recursive = TRUE))
+  utils::unzip(path, exdir = src, junkpaths = TRUE)
+  mv <- function(v) {
+    d <- as.Date(gsub("-", "", v, fixed = TRUE), "%Y%m%d")
+    ifelse(is.na(d), v, format(d + days, "%Y%m%d"))
+  }
+  cols <- list(calendar = c("start_date", "end_date"), calendar_dates = "date", feed_info = c("feed_start_date", "feed_end_date"))
+  for (t in names(cols)) {
+    ft <- file.path(src, paste0(t, ".txt"))
+    if (!file.exists(ft)) next
+    d <- data.table::fread(ft, colClasses = "character", encoding = "UTF-8")
+    for (cl in intersect(cols[[t]], names(d))) data.table::set(d, j = cl, value = mv(d[[cl]]))
+    data.table::fwrite(d, ft)
+  }
+  zip::zip(out, files = list.files(src), root = src)
+  out
+}
+
+# TRUE when most stops of a feed lie within 100 m of the stops of other feeds (e.g. the user's own
+# current timetable of the same network)
+pc_superseded <- function(path, others) {
+  if (!length(others)) return(FALSE)
+  pts <- function(f) {
+    st <- tryCatch(pc_gtfs_read(f, "stops", select = list(stops = c("stop_lat", "stop_lon")))$stops, error = function(e) NULL)
+    if (is.null(st)) return(NULL)
+    st <- st[!is.na(suppressWarnings(as.numeric(st$stop_lon))) & !is.na(suppressWarnings(as.numeric(st$stop_lat)))]
+    sf::st_as_sf(st, coords = c("stop_lon", "stop_lat"), crs = 4326)
+  }
+  a <- pts(path); b <- do.call(rbind, lapply(others, pts))
+  if (is.null(a) || is.null(b) || !nrow(a) || !nrow(b)) return(FALSE)
+  crs <- pc_utm_crs(a)
+  mean(lengths(sf::st_is_within_distance(sf::st_transform(a, crs), sf::st_transform(b, crs), 100)) > 0) > 0.5
 }
 
 # write lines to a temporary file and return its path (for md5 signatures)
@@ -966,10 +1056,18 @@ pc_estimate_jobs <- function(grid, working_age_share = 0.55, jobs_per_resident =
 #'   automatically (for example the city operator's feed when the catalogues
 #'   miss it; see [pc_gtfs_hint()]). Use `gtfs` instead to replace them.
 #' @param time Departure time of day.
-#' @param congestion Car peak factors for [pc_congestion()]. Default: the
-#'   distance-band factors measured with TomTom for Poznan's 07:00 peak
-#'   (x0.99-1.25), a moderate European morning peak. Pass your own factors, a
-#'   single number, or `NULL` for free-flow car times.
+#' @param congestion Car peak factors for [pc_congestion()]. Default `"auto"`:
+#'   measured for the city with TomTom ([pc_congestion_tomtom()]) when a TomTom
+#'   API key is set ([pc_tomtom_key()]; the free tier is enough), otherwise
+#'   the distance-band factors measured with TomTom for Poznan's 07:00 peak
+#'   (x0.99-1.25), a moderate European morning peak. Pass `"tomtom"`, your own
+#'   factors, a single number, or `NULL` for free-flow car times.
+#' @param refresh A repeat run of a city reuses the timetables, routing day and
+#'   number of jobs of its previous run (saved in `dir`), so its results come
+#'   from the saved steps in seconds. `TRUE` looks for current timetables and
+#'   a new routing day instead (the city is then routed again). The previous
+#'   inputs are also replaced when their files are gone or no longer run on
+#'   the routing day.
 #' @param ... Further arguments to [pc_run()] (e.g. `cells_args`).
 #' @return The [pc_run()] result, with the inputs used in `$inputs`.
 #' @export
@@ -983,7 +1081,7 @@ pc_estimate_jobs <- function(grid, working_age_share = 0.55, jobs_per_resident =
 #' }
 pc_run_city <- function(city, country = NULL, dir = NULL, cache_dir = pc_cache_dir(), area = NULL, pbf = NULL,
                         gtfs = NULL, extra_gtfs = NULL, departure = NULL, total_jobs = NULL, time = "07:00:00",
-                        congestion = pc_congestion_poznan(), ...) {
+                        congestion = "auto", refresh = FALSE, ...) {
   started <- Sys.time()
   if (is.null(dir)) dir <- file.path(pc_runs_dir(), gsub("[^A-Za-z0-9]+", "_", iconv(city, to = "ASCII//TRANSLIT")))
   # absolute paths: some steps (zip, Java) do not run from the R working directory
@@ -1005,11 +1103,28 @@ pc_run_city <- function(city, country = NULL, dir = NULL, cache_dir = pc_cache_d
     pbf <- pc_osm_download(area, cache_dir)
     pc_step_done(s)
   }
+  # a repeat run reuses the inputs of the previous one, so nothing has to be routed again
+  prev_f <- file.path(dir, "run_inputs.rds")
+  prev <- if (!refresh && is.null(gtfs) && is.null(departure) && file.exists(prev_f)) readRDS(prev_f) else NULL
+  if (!is.null(prev) && !(identical(prev$extra_gtfs, extra_gtfs) && identical(prev$time, time) &&
+                          pc_feeds_run_on(prev$gtfs, prev$departure))) prev <- NULL
+  if (!is.null(prev)) {
+    gtfs <- prev$gtfs; departure <- prev$departure
+    if (is.null(total_jobs)) total_jobs <- prev$total_jobs
+    cli::cli_alert_info(paste0("reusing the timetables and routing day of the previous run (", format(departure, "%d %b %Y %H:%M"),
+                               "); refresh = TRUE looks for current timetables"))
+    extra_gtfs <- NULL
+  }
   s <- pc_step("Timetables (GTFS)")
   if (is.null(gtfs)) {
-    found <- if (is.null(extra_gtfs)) pc_find_gtfs(area, cache_dir)$path else
-      tryCatch(pc_find_gtfs(area, cache_dir)$path, error = function(e) { message(conditionMessage(e)); character(0) })
-    gtfs <- c(found, extra_gtfs)
+    found <- if (is.null(extra_gtfs)) pc_find_gtfs(area, cache_dir) else
+      tryCatch(pc_find_gtfs(area, cache_dir), error = function(e) { message(conditionMessage(e)); NULL })
+    if (!is.null(found) && !is.null(extra_gtfs) && isTRUE(any(found$shifted))) {
+      drop <- found$shifted & vapply(found$path, pc_superseded, logical(1), others = extra_gtfs)
+      if (any(drop)) message("your timetables replace the older one used for: ", paste(found$provider[drop], collapse = ", "))
+      found <- found[!drop, ]
+    }
+    gtfs <- c(found$path, extra_gtfs)
   } else gtfs <- c(gtfs, extra_gtfs)
   pc_step_done(s)
   s <- pc_step("Routing day and jobs in the city")
@@ -1032,7 +1147,19 @@ pc_run_city <- function(city, country = NULL, dir = NULL, cache_dir = pc_cache_d
   pc_step_done(s)
   res <- pc_run(area, dir = dir, pbf = pbf, gtfs = gtfs, departure = departure, total_jobs = total_jobs,
                 cache_dir = cache_dir, congestion = congestion, started = started, ...)
+  saveRDS(list(gtfs = gtfs, extra_gtfs = if (is.null(prev)) extra_gtfs else prev$extra_gtfs, departure = departure,
+               time = time, total_jobs = total_jobs, saved = Sys.time()), prev_f)
   res$inputs <- list(area = area, pbf = pbf, gtfs = gtfs, departure = departure, total_jobs = total_jobs,
-                     congestion = congestion)
+                     congestion = res$congestion)
   res
+}
+
+# TRUE if all feeds exist and every one has service in its period on the day of `departure`
+pc_feeds_run_on <- function(gtfs, departure) {
+  if (!length(gtfs) || !all(file.exists(gtfs))) return(FALSE)
+  d <- as.numeric(as.Date(departure))
+  all(vapply(gtfs, function(p) {
+    r <- tryCatch(pc_gtfs_range(p), error = function(e) c(NA, NA))
+    !anyNA(r) && d >= r[1] && d <= r[2]
+  }, logical(1)))
 }

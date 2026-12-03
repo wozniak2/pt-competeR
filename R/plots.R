@@ -73,7 +73,7 @@ pc_map <- function(origins, area = NULL, network = NULL, title = NULL, subtitle 
     origins <- res$origins
     if (is.null(area)) area <- res$area
     if (is.null(network)) network <- res$network
-    if (is.null(title)) title <- attr(area, "name")
+    if (is.null(title)) title <- attr(area, "name", exact = TRUE)
   }
   if (is.null(cell)) cell <- if (!is.null(attr(origins, "cell"))) attr(origins, "cell") else 200
   pal <- pc_palette(); lv <- names(pal)
@@ -169,7 +169,7 @@ pc_map_gwr <- function(x, area = NULL, network = NULL, title = NULL, subtitle = 
     x <- res$gwr
     if (is.null(area)) area <- res$area
     if (is.null(network)) network <- res$network
-    if (is.null(title)) title <- attr(area, "name")
+    if (is.null(title)) title <- attr(area, "name", exact = TRUE)
     if (is.null(cell)) cell <- attr(res$origins, "cell")
   }
   if (is.null(area)) stop("`area` is needed")

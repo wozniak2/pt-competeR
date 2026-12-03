@@ -42,7 +42,8 @@ Suggests:
     rmarkdown,
     s2,
     spatialreg,
-    testthat (>= 3.0.0)
+    testthat (>= 3.0.0),
+    withr
 VignetteBuilder: knitr
 SystemRequirements: Java JDK 21 (for r5r)
 Config/testthat/edition: 3

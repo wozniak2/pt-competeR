@@ -22,6 +22,10 @@ One call finds the city and its commuting area, downloads the street network, ti
 and employment data, routes about three million home–work pairs by car and by PT, and returns maps,
 tables and models in a few minutes ([running time](#running-time)).
 
+> **The best results come from complete timetables and a TomTom key.** The automatic run uses the
+> timetables and traffic data it can find; where a city's feed is outdated or missing, or car peak
+> times matter, [add your own GTFS feeds and a free TomTom key](#for-the-best-results).
+
 <p align="center"><img src="man/figures/README-cities.png" width="820"
 alt="Maps of PT investment priority areas around Poznań, Leipzig, Groningen and Livorno"></p>
 
@@ -82,6 +86,29 @@ res$units                  # one row per municipality
 </tr>
 </table>
 
+### For the best results
+
+The analysis is only as good as its inputs. Two of them are worth checking for every city:
+
+1. **Complete, current GTFS feeds**: the city's buses and trams, suburban buses and regional rail.
+   Catalogues sometimes hold an outdated copy or miss a network. Wrocław's city feed, for example, is
+   listed with a timetable that ended in 2025, and its publisher refuses scripted downloads. When no
+   current timetable of a city's own network can be downloaded, the last one is used, moved forward
+   by whole weeks (the days of the week are kept), and the run warns. Service may have changed since,
+   and a network missing from every catalogue leaves most residents with no PT. Look at the `Input data`
+   line of the printed result (also `res$coverage`) and at the run's warnings, which name the missing
+   or outdated feed and where to get it.
+   When the data look incomplete, download the feeds in a browser and add them with `extra_gtfs =`;
+   `pc_gtfs_hint("PL")` names where a country publishes them.
+2. **A TomTom API key**, so that car peak times come from the city's own traffic instead of factors
+   measured for Poznań. The TomTom API is free for a limited number of requests, enough for several
+   cities a day ([details](#city-specific-congestion-with-a-tomtom-key)).
+
+```r
+options(ptcompeteR.tomtom_key = "your key")
+res <- pc_run_city("Wroclaw", extra_gtfs = "OtwartyWroclaw_rozklad_jazdy_GTFS.zip")
+```
+
 ## Running time
 
 A city takes a few minutes on a laptop with 16 GB of memory for Java. Most of it is routing, which grows
@@ -96,7 +123,9 @@ with the number of residential cells:
 - **The first city in a country** also downloads its OpenStreetMap extract and timetables (100 MB to a
   few GB): add 5–15 minutes. Later cities in that country reuse them.
 - **Large metropolitan areas** are capped at 13,500 origin blocks; the Madrid area takes about 50 minutes.
-- **A repeat run** reads every step from the cache; a changed setting recomputes only what depends on it.
+- **A repeat run** reuses the timetables and routing day of the previous run and reads every step from
+  the cache; a changed setting recomputes only what depends on it. `refresh = TRUE` looks for current
+  timetables and a new routing day.
 - **Disk space**: downloads are kept in one cache shared by all cities (`pc_cache_dir()`), a few GB
   per country. `pc_cache_info()` shows what it holds; `pc_cache_clear("networks")` frees the largest
   part, which is rebuilt in about a minute when needed.
@@ -150,10 +179,35 @@ random from the 225 European cities of 150,000–500,000 residents.
 | City and commuting area | Eurostat Urban Audit 2021: the city and its Functional Urban Area (≥ 15 % of workers commute to the city); where several cities share an FUA (Groningen and Assen), municipalities drawn more strongly to another city are left out; offshore islands are dropped; outside Europe, OpenStreetMap + GHSL | `area = pc_area(core, region)` |
 | Residents | GHS-POP 2025, 100 m | `pc_population()` |
 | Jobs | OpenStreetMap non-residential floor area and job-related points of interest, scaled to Eurostat city employment | `total_jobs`, `pc_workplaces()` |
-| Street network | Geofabrik extracts, clipped and merged with osmium | `pbf` |
-| Timetables | Mobility Database, national access points (France, Lithuania) and the European data portal; outdated, duplicate and school-only feeds dropped; national feeds added when the city's own is missing | `gtfs`, `extra_gtfs` |
+| Street network | the smallest Geofabrik extracts that cover the region (Merseyside, Cheshire, Lancashire and Greater Manchester for Liverpool rather than all of England), clipped and merged with osmium | `pbf` |
+| Timetables | Mobility Database, national access points (France, Lithuania) and the European data portal; outdated, duplicate and school-only feeds dropped; national feeds added when the city's own is missing; when only an outdated timetable of the city's own network exists, it is moved forward by whole weeks | `gtfs`, `extra_gtfs` |
 | Routing day | a typical Tuesday–Thursday on which every feed runs | `departure` |
-| Peak car times | distance-band congestion factors (TomTom, Poznań 07:00 peak) | `congestion` |
+| Peak car times | distance-band congestion factors measured with TomTom for the city when you set a TomTom API key (see below), otherwise those measured for Poznań's 07:00 peak | `congestion` |
+
+### City-specific congestion with a TomTom key
+
+r5r gives free-flow car times. By default they are scaled to the morning peak with factors by trip
+length that were measured with TomTom for Poznań (×0.99–1.25), a moderate European peak. With a TomTom
+API key the factors are measured for each city instead: a sample of 300 home–work pairs, spread
+over distance bands, is sent to the TomTom Routing API for the car time at the routing hour on that
+weekday (typical traffic), and each band's factor is the median of TomTom time / r5r time.
+
+**The TomTom API is free for a limited number of requests**: a free developer account at
+[TomTom for developers](https://docs.tomtom.com/) includes, at the time of writing, 2,500
+non-tile requests a day (Routing included; see [TomTom pricing](https://docs.tomtom.com/pricing)),
+enough for about eight cities a day at no cost. A city's factors are saved with its run, so a repeat
+run sends no requests.
+
+```r
+options(ptcompeteR.tomtom_key = "your key")   # this session; or TOMTOM_API_KEY in ~/.Renviron
+res <- pc_run_city("Groningen")
+res$congestion                                  # the factors measured for the city
+```
+
+The key is only sent to TomTom; ptcompeteR never prints it or writes it to a file. Without a key (or
+when TomTom does not answer) the Poznań factors are used and the console says so. `congestion = NULL`
+gives free-flow car times, and your own factors can be passed as a table (`pc_congestion_poznan()`
+shows the format).
 
 ## The typology
 

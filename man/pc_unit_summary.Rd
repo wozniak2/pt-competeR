@@ -4,7 +4,7 @@
 \alias{pc_unit_summary}
 \title{Summary per municipality (or any set of areas)}
 \usage{
-pc_unit_summary(origins, units, name_col = "LAU_NAME")
+pc_unit_summary(origins, units, name_col = "LAU_NAME", core = NULL)
 }
 \arguments{
 \item{origins}{Output of \code{\link[=pc_typology]{pc_typology()}}.}
@@ -12,6 +12,11 @@ pc_unit_summary(origins, units, name_col = "LAU_NAME")
 \item{units}{sf polygons, e.g. from \code{\link[=pc_lau]{pc_lau()}}.}
 
 \item{name_col}{Column with the unit name.}
+
+\item{core}{Optional core city polygon (\code{area$core}). Units lying mostly (at
+least half their area) in the core are left out: the residents of the
+core are not origins (they live where the jobs are), so such a unit would
+show only the few cells on its edge. \code{\link[=pc_run]{pc_run()}} passes the core.}
 }
 \value{
 \code{units} with \code{origins}, \code{residents}, \code{mean_ratio}, \code{pct_no_pt},
@@ -24,6 +29,6 @@ without any PT itinerary, and the share of residents in each priority class.
 }
 \examples{
 o <- pc_typology(pc_origins(livorno$od, livorno$cells, livorno$area), livorno$stops)
-u <- pc_unit_summary(o, livorno$units)
+u <- pc_unit_summary(o, livorno$units, core = livorno$area$core)
 sf::st_drop_geometry(u)[, c("LAU_NAME", "residents", "pct_high_priority")]
 }

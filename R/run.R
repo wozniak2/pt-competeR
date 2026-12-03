@@ -15,7 +15,10 @@
 #' @param total_jobs Jobs to distribute (see [pc_workplaces()]).
 #' @param osm_pbf OSM `.pbf` for workplaces (default `pbf`; it needs buildings
 #'   and points of interest, so not a roads-only file).
-#' @param congestion Car time factors for [pc_congestion()].
+#' @param congestion Car time factors for [pc_congestion()] (`NULL`: free-flow
+#'   car times), `"tomtom"` to measure them for this city with
+#'   [pc_congestion_tomtom()], or `"auto"`: TomTom when a key is set
+#'   ([pc_tomtom_key()]), else [pc_congestion_poznan()].
 #' @param cell Grid cell size (m).
 #' @param working_age_share See [pc_population()].
 #' @param cells_args,route_args,workplace_args Lists of further arguments to
@@ -65,7 +68,7 @@ pc_run <- function(area, dir, pbf, gtfs, departure, total_jobs, osm_pbf = pbf, c
   # progress: each step prints a line when it starts and a tick with its run time when it ends
   label <- c(
              surfaces = "Residents and jobs per 200 m cell", cells = "Residential cells and workplace blocks",
-             routing = "Routing every home\u2013work pair by car and by PT", stops = "Stops and departures",
+             routing = "Routing every home\u2013work pair by car and by PT", congestion = "Car congestion measured with TomTom", stops = "Stops and departures",
              typology = "PT/car ratios, clusters and priority classes", drivers = "Regression models of the ratio",
              GWR = "Local effect of departure frequency (GWR)")
   step <- function(name, file, key, expr) {
@@ -95,13 +98,12 @@ pc_run <- function(area, dir, pbf, gtfs, departure, total_jobs, osm_pbf = pbf, c
   network <- cached("OSM network", tryCatch(pc_osm_network(osm_pbf, area, file.path(cache_dir, "osm")),
                                             error = function(e) { message("map network skipped: ", conditionMessage(e)); NULL }))
   pc_step_done(s_in)
-  # keys include the package version, so results saved by an older version are recomputed
-  k_grid <- pc_key(as.character(utils::packageVersion("ptcompeteR")), area, cell, working_age_share, total_jobs,
+  # keys include the method version, so results computed by older calculations are recomputed
+  k_grid <- pc_key(pc_method_version, area, cell, working_age_share, total_jobs,
                    workplace_args, osm_pbf, ghs_pop, ghs_nres)
   k_cells <- pc_key(k_grid, cells_args)
   k_od <- pc_key(k_cells, pbf, gtfs, departure, route_args)
   k_stops <- pc_key(area, gtfs, as.Date(departure))
-  k_orig <- pc_key(k_od, k_stops, congestion)
   grid <- step("surfaces", "grid.rds", k_grid, {
     g <- pc_population(pc_grid(area, cell), ghs_pop, working_age_share)
     do.call(pc_workplaces, c(list(grid = g, osm = osm, total_jobs = total_jobs, ghs_nres = ghs_nres), workplace_args))
@@ -120,6 +122,23 @@ pc_run <- function(area, dir, pbf, gtfs, departure, total_jobs, osm_pbf = pbf, c
     net <- pc_network(nd, pbf, gtfs, memory = NULL)
     do.call(pc_route, c(list(network = net, cells = cells, departure = departure, out_dir = chunks), route_args))
   })
+  # car congestion: factors measured with TomTom for this city when a key is set (saved with the
+  # run, so repeat runs send no requests), else the Poznan factors
+  k_tt <- pc_key(k_od, "tomtom")
+  if (identical(congestion, "auto")) {
+    congestion <- if (!is.null(pc_tomtom_key()) || identical(keys[["congestion_tomtom.rds"]], k_tt)) "tomtom" else {
+      cli::cli_alert_info("car times scaled with the Poznan peak factors; a TomTom API key gives factors measured for this city (see pc_tomtom_key())")
+      pc_congestion_poznan()
+    }
+  }
+  if (identical(congestion, "tomtom")) {
+    congestion <- tryCatch(step("congestion", "congestion_tomtom.rds", k_tt, pc_congestion_tomtom(od, cells, departure)),
+      error = function(e) {
+        warning("car congestion not measured with TomTom (", conditionMessage(e), "); the Poznan factors are used instead", call. = FALSE)
+        pc_congestion_poznan()
+      })
+  }
+  k_orig <- pc_key(k_od, k_stops, if (is.data.frame(congestion)) congestion[c("lower_km", "upper_km", "k")] else congestion)
   od <- pc_ratio(pc_congestion(od, cells, congestion))   # seconds; not stored
   stops <- step("stops", "stops.rds", k_stops, pc_stops(gtfs, as.Date(departure), area))
   origins <- step("typology", "origins.rds", k_orig, {
@@ -144,7 +163,7 @@ pc_run <- function(area, dir, pbf, gtfs, departure, total_jobs, osm_pbf = pbf, c
   for (a in names(keep_attr)) attr(origins, a) <- keep_attr[[a]]
   dest <- pc_destinations(od, cells, area)
   if (is.null(units) && !is.null(attr(area, "urau_code"))) units <- tryCatch(pc_lau(area, cache_dir), error = function(e) NULL)
-  unit_sum <- if (!is.null(units)) pc_unit_summary(origins, units) else NULL
+  unit_sum <- if (!is.null(units)) pc_unit_summary(origins, units, core = area$core) else NULL
   cov <- pc_coverage(origins, stops, cells)
   if (cov$quality != "good") {
     warning(sprintf(paste0("input data look %s: %.0f%% of residents live within 1 km of a stop with service on the routing day ",
@@ -154,7 +173,8 @@ pc_run <- function(area, dir, pbf, gtfs, departure, total_jobs, osm_pbf = pbf, c
             call. = FALSE)
   }
   res <- list(area = area, departure = departure, grid = grid, cells = cells, od = od, stops = stops, origins = origins,
-              destinations = dest, units = unit_sum, drivers = drv, gwr = gw, coverage = cov, network = network, timing = timing)
+              destinations = dest, units = unit_sum, drivers = drv, gwr = gw, coverage = cov, congestion = congestion,
+              network = network, timing = timing)
   res$summary <- pc_city_summary(res)
   class(res) <- c("pc_result", "list")
   sf::st_write(origins, file.path(dir, "origins.gpkg"), delete_dsn = TRUE, quiet = TRUE)

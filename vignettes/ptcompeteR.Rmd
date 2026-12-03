@@ -50,7 +50,7 @@ pc_map_gwr(gw, livorno$area, livorno$network, title = "Livorno")
 And per municipality:
 
 ```{r, eval = TRUE}
-u <- pc_unit_summary(o, livorno$units)
+u <- pc_unit_summary(o, livorno$units, core = livorno$area$core)
 sf::st_drop_geometry(u)[, c("LAU_NAME", "residents", "mean_ratio", "pct_no_pt", "pct_high_priority")]
 ```
 

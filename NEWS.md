@@ -55,8 +55,41 @@ First development release.
   examples and the vignette run without Java or downloads.
 * Every exported function has an example.
 
+## Car congestion measured with TomTom
+
+* With a TomTom API key (`options(ptcompeteR.tomtom_key = )` or `TOMTOM_API_KEY`; `pc_tomtom_key()`),
+  `pc_run_city()` measures the city's own peak factors (`pc_congestion_tomtom()`): 300 home–work pairs
+  by distance band, TomTom time at the routing hour / r5r free-flow time. The factors are saved with the
+  run and returned in `res$congestion`; the key is never printed or saved. Without a key the Poznań
+  factors are used, as before (`congestion = "auto"`, the new default).
+
+## Repeat runs
+
+* A repeat run of a city reuses the timetables, routing day and jobs of its previous run, so it is
+  read from the saved steps in seconds; `refresh = TRUE` looks for current timetables.
+* Saved steps are keyed by the content of their input files and a method version, not by file times
+  or the package version: re-downloaded but unchanged timetables and package updates that do not change
+  the calculations no longer trigger a new routing. (Updating to this version routes each city once
+  more.)
+
 ## Robustness
 
+* Street maps: the smallest Geofabrik subregions are preferred over the country or region that contains
+  them (Liverpool: Merseyside, Cheshire, Lancashire and Greater Manchester, 144 MB, instead of all of
+  England, 1.5 GB); a single small extract is used without osmium; without osmium the run says how much
+  installing it would save.
+* When the only timetable of a city's own network is outdated (Wrocław: the catalogue's copy ended in
+  2025 and the publisher refuses scripted downloads), its last timetable is used, moved forward by whole
+  weeks into the period of the current feeds with the days of the week kept
+  (`pc_find_gtfs(shift_outdated = TRUE)`, the default); the run warns and names the links to download
+  the current one, which then replaces it when added with `extra_gtfs =`. Before, Wrocław was routed
+  with trains only.
+* `pc_unit_summary(core = )` leaves out the core city, whose few residents in the commuting-area grid
+  are not representative; `pc_run()` does this automatically.
+* Areas made with `pc_area()` no longer break the timetable search, map titles or city summaries (an
+  attribute lookup matched the list's names).
+* Offline tests for the commuting-area split, timetable selection, stops, cache keys, repeat runs,
+  TomTom factors and models.
 * Saved steps carry a key of their inputs and settings, so changing a setting recomputes only what
   depends on it; interrupted routing resumes only with the same inputs.
 * Downloads are atomic: an interrupted download never leaves a truncated file in the cache.
@@ -81,7 +114,6 @@ First development release.
 * Spatial models are skipped (OLS only) when a region has too few origins; a failing model never
   stops a run.
 * Very large commuting areas (more than 15,000 origin cells) are routed on merged origin blocks.
-* Saved steps are recomputed after a package update.
 
 ## Method and speed
 

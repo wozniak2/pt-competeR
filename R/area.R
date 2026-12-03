@@ -74,15 +74,33 @@ pc_download <- function(url, dest, timeout = 3600) {
   FALSE
 }
 
-# short key identifying input files (name, size, modification time) and/or an area
+# Version of the calculations behind saved steps. Change it only when a change in the code
+# changes results (not for documentation or new features), so that a new release does not make
+# every user route their cities again.
+pc_method_version <- "1"
+
+# content fingerprint of input files: a re-downloaded but identical timetable keeps its key.
+# md5 for files up to 1 GB (remembered per path, size and time, so each file is read once per
+# session); size and modification time for larger files.
+pc_file_ids <- new.env(parent = emptyenv())
+pc_file_id <- function(x) {
+  fi <- file.info(x)
+  vapply(seq_along(x), function(i) {
+    if (is.na(fi$size[i]) || fi$size[i] > 1e9) return(paste(fi$size[i], as.numeric(fi$mtime[i])))
+    memo <- paste(normalizePath(x[i], winslash = "/"), fi$size[i], as.numeric(fi$mtime[i]))
+    if (is.null(pc_file_ids[[memo]])) pc_file_ids[[memo]] <- unname(tools::md5sum(x[i]))
+    pc_file_ids[[memo]]
+  }, character(1))
+}
+
+# short key identifying input files (by content) and/or an area and settings
 pc_key <- function(...) {
   parts <- lapply(list(...), function(x) {
     if (inherits(x, "pc_area")) return(paste(c(round(pc_bbox_ll(x), 5),   # extent and size of region and core
                                                round(as.numeric(sf::st_area(x$region)) / 1e4),
                                                round(as.numeric(sf::st_area(x$core)) / 1e4)), collapse = ","))
-    if (is.character(x) && length(x) && all(file.exists(x))) {
-      fi <- file.info(x)
-      return(paste(basename(x), fi$size, as.numeric(fi$mtime), collapse = ";"))
+    if (is.character(x) && length(x) && all(file.exists(x)) && !any(dir.exists(x))) {
+      return(paste(basename(x), pc_file_id(x), collapse = ";"))
     }
     if (inherits(x, "POSIXt") || inherits(x, "Date")) return(format(x, "%Y-%m-%d %H:%M:%S"))
     paste(deparse(x, control = c("keepNA", "keepInteger")), collapse = "")

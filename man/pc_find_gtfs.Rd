@@ -13,7 +13,8 @@ pc_find_gtfs(
   min_share = 0.02,
   min_core_density = 2,
   exclude = NULL,
-  max_age_days = 14
+  max_age_days = 14,
+  shift_outdated = TRUE
 )
 }
 \arguments{
@@ -39,10 +40,16 @@ regional feed is no longer published) and national feeds of the country
 \item{exclude}{Optional Mobility Database ids to skip.}
 
 \item{max_age_days}{Re-download cached feeds older than this.}
+
+\item{shift_outdated}{When the only timetable of the core city's own network
+is outdated (its publisher's link gave no current one), use its last timetable,
+moved forward by whole weeks into the period of the current feeds (days of
+the week kept), with a warning. \code{FALSE} drops it instead.}
 }
 \value{
 A data.frame of kept feeds with \code{id}, \code{provider}, \code{stops_in_region},
-service period \code{from}/\code{to} and \code{path} (clipped where needed).
+service period \code{from}/\code{to}, \code{path} (clipped where needed) and \code{shifted}
+(an outdated timetable moved forward, see \code{shift_outdated}).
 }
 \description{
 Searches the Mobility Database catalogue for GTFS feeds of the city's

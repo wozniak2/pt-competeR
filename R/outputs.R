@@ -97,15 +97,32 @@ pc_lau <- function(area, cache_dir = pc_cache_dir()) {
 #' @param origins Output of [pc_typology()].
 #' @param units sf polygons, e.g. from [pc_lau()].
 #' @param name_col Column with the unit name.
+#' @param core Optional core city polygon (`area$core`). Units lying mostly (at
+#'   least half their area) in the core are left out: the residents of the
+#'   core are not origins (they live where the jobs are), so such a unit would
+#'   show only the few cells on its edge. [pc_run()] passes the core.
 #' @return `units` with `origins`, `residents`, `mean_ratio`, `pct_no_pt`,
 #'   `pct_high_priority` and one `pct_` column per priority class.
 #' @export
 #' @examples
 #' o <- pc_typology(pc_origins(livorno$od, livorno$cells, livorno$area), livorno$stops)
-#' u <- pc_unit_summary(o, livorno$units)
+#' u <- pc_unit_summary(o, livorno$units, core = livorno$area$core)
 #' sf::st_drop_geometry(u)[, c("LAU_NAME", "residents", "pct_high_priority")]
-pc_unit_summary <- function(origins, units, name_col = "LAU_NAME") {
+pc_unit_summary <- function(origins, units, name_col = "LAU_NAME", core = NULL) {
   units <- sf::st_transform(units, sf::st_crs(origins))
+  if (!is.null(core)) {
+    core <- sf::st_union(sf::st_transform(sf::st_geometry(core), sf::st_crs(origins)))
+    a <- as.numeric(sf::st_area(units))
+    in_core <- vapply(seq_len(nrow(units)), function(i) {
+      g <- suppressWarnings(sf::st_intersection(sf::st_geometry(units)[i], core))
+      if (length(g)) sum(as.numeric(sf::st_area(g))) / a[i] else 0
+    }, numeric(1)) >= 0.5
+    if (any(in_core)) {
+      nm <- if (name_col %in% names(units)) units[[name_col]][in_core] else which(in_core)
+      message("left out of the municipal summary as part of the core city: ", paste(nm, collapse = ", "))
+      units <- units[!in_core, ]
+    }
+  }
   j <- sf::st_intersects(origins, units)
   o <- sf::st_drop_geometry(origins)
   o$unit <- vapply(j, function(v) if (length(v)) v[1] else NA_integer_, integer(1))
@@ -184,7 +201,7 @@ pc_coverage <- function(origins, stops, cells) {
 #' run <- list(area = livorno$area, departure = livorno$departure, od = livorno$od,
 #'             origins = o, cells = livorno$cells)
 #' t(pc_city_summary(run))
-pc_city_summary <- function(res, name = attr(res$area, "name")) {
+pc_city_summary <- function(res, name = attr(res$area, "name", exact = TRUE)) {
   if (is.null(name)) name <- NA_character_
   od <- res$od; o <- res$origins; k <- res$cells$kept
   ps <- pc_pair_summary(od)
@@ -230,7 +247,7 @@ pc_city_summary <- function(res, name = attr(res$area, "name")) {
 pc_compare_cities <- function(runs) {
   nm <- if (is.null(names(runs))) rep(NA_character_, length(runs)) else names(runs)
   do.call(rbind, Map(function(r, n) {
-    own <- attr(r$area, "name")
+    own <- attr(r$area, "name", exact = TRUE)
     pc_city_summary(r, if (!is.null(own)) own else n)
   }, runs, nm))
 }

@@ -42,7 +42,10 @@ pc_run(
 \item{osm_pbf}{OSM \code{.pbf} for workplaces (default \code{pbf}; it needs buildings
 and points of interest, so not a roads-only file).}
 
-\item{congestion}{Car time factors for \code{\link[=pc_congestion]{pc_congestion()}}.}
+\item{congestion}{Car time factors for \code{\link[=pc_congestion]{pc_congestion()}} (\code{NULL}: free-flow
+car times), \code{"tomtom"} to measure them for this city with
+\code{\link[=pc_congestion_tomtom]{pc_congestion_tomtom()}}, or \code{"auto"}: TomTom when a key is set
+(\code{\link[=pc_tomtom_key]{pc_tomtom_key()}}), else \code{\link[=pc_congestion_poznan]{pc_congestion_poznan()}}.}
 
 \item{cell}{Grid cell size (m).}
 

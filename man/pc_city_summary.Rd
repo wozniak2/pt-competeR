@@ -4,7 +4,7 @@
 \alias{pc_city_summary}
 \title{One-row summary of a city run}
 \usage{
-pc_city_summary(res, name = attr(res$area, "name"))
+pc_city_summary(res, name = attr(res$area, "name", exact = TRUE))
 }
 \arguments{
 \item{res}{Output of \code{\link[=pc_run]{pc_run()}} or \code{\link[=pc_run_city]{pc_run_city()}}.}
