@@ -24,7 +24,8 @@
 #'
 #' @param city City name (accents optional), e.g. `"Poznan"`, `"Leipzig"`.
 #' @param country Optional country name (English) to disambiguate.
-#' @param cache_dir Folder for the boundary files (downloaded once).
+#' @param cache_dir Folder for the boundary files, downloaded once (default
+#'   [pc_cache_dir()]).
 #' @param source `"auto"` (Eurostat, then GHSL), `"eurostat"` or `"ghsl"`.
 #' @param fallback_buffer_km Buffer around the core when no FUA is found.
 #' @param shared_fua For an FUA shared by several Urban Audit cities:
@@ -36,7 +37,12 @@
 #' @return A [pc_area()] object with attributes `fua` (source, name, area,
 #'   cities sharing the FUA), `country_code` (ISO 3166-1 alpha-2) and `name`.
 #' @export
-pc_find_city <- function(city, country = NULL, cache_dir = "ptcompeteR_cache", source = c("auto", "eurostat", "ghsl"),
+#' @examples
+#' \dontrun{
+#' area <- pc_find_city("Groningen")
+#' area
+#' }
+pc_find_city <- function(city, country = NULL, cache_dir = pc_cache_dir(), source = c("auto", "eurostat", "ghsl"),
                          fallback_buffer_km = 20, shared_fua = c("split", "whole")) {
   source <- match.arg(source)
   shared_fua <- match.arg(shared_fua)
@@ -239,6 +245,10 @@ pc_main_parts <- function(x, gap_km = 5) {
 #'   [pc_find_city()] as attribute `urau_code`).
 #' @return Number of jobs with attribute `year`, or `NULL` if not available.
 #' @export
+#' @examples
+#' \dontrun{
+#' pc_eurostat_jobs("PL005C")   # Poznan
+#' }
 pc_eurostat_jobs <- function(urau_code) {
   r <- tryCatch(httr::GET("https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/urb_clma",
                           query = list(cities = urau_code, indic_ur = "EC2020V", format = "JSON", lang = "EN")),
@@ -295,12 +305,16 @@ pc_fua <- function(cache_dir) {
 #' border (Leipzig: Saxony + Saxony-Anhalt) does not need a whole-country file.
 #'
 #' @param area A [pc_area()] object.
-#' @param cache_dir Cache folder.
+#' @param cache_dir Cache folder (default [pc_cache_dir()]).
 #' @param max_gb Largest total download accepted.
 #' @return Path to the `.osm.pbf` file, clipped to the region when osmium is
 #'   available (see [pc_osm_clip()]).
 #' @export
-pc_osm_download <- function(area, cache_dir = "ptcompeteR_cache", max_gb = 2) {
+#' @examples
+#' \dontrun{
+#' pbf <- pc_osm_download(livorno$area)
+#' }
+pc_osm_download <- function(area, cache_dir = pc_cache_dir(), max_gb = 2) {
   dir <- file.path(cache_dir, "osm"); dir.create(dir, showWarnings = FALSE, recursive = TRUE)
   reg <- sf::st_transform(sf::st_sf(geometry = area$region), 4326)
   m <- osmextract::oe_match(reg, provider = "geofabrik", quiet = TRUE)
@@ -384,6 +398,11 @@ pc_osmium <- function() {
 #' @param buffer_km Buffer around the region (keeps roads just outside it).
 #' @return Path to the clipped (or original) `.pbf`.
 #' @export
+#' @examples
+#' \dontrun{
+#' pbf <- pc_osm_download(livorno$area)   # already clipped when osmium is found
+#' clipped <- pc_osm_clip(pbf, livorno$area)
+#' }
 pc_osm_clip <- function(pbf, area, dir = dirname(pbf), buffer_km = 5) {
   out <- file.path(dir, sprintf("clip_%s.osm.pbf", pc_key(pbf, area)))
   if (file.exists(out)) return(out)
@@ -414,7 +433,7 @@ pc_osm_clip <- function(pbf, area, dir = dirname(pbf), buffer_km = 5) {
 #'
 #' @param area A [pc_area()] object (from [pc_find_city()], which sets the
 #'   country code).
-#' @param cache_dir Cache folder.
+#' @param cache_dir Cache folder (default [pc_cache_dir()]).
 #' @param countries ISO 3166-1 alpha-2 codes of the feeds considered (default:
 #'   the city's country; add neighbours for border regions).
 #' @param max_feed_area Largest feed bounding box kept, in square degrees.
@@ -435,7 +454,12 @@ pc_osm_clip <- function(pbf, area, dir = dirname(pbf), buffer_km = 5) {
 #'   the region) are dropped. For French regions the national access point
 #'   transport.data.gouv.fr is searched as well ([pc_tdg_candidates()]).
 #' @export
-pc_find_gtfs <- function(area, cache_dir = "ptcompeteR_cache", countries = attr(area, "country_code"),
+#' @examples
+#' \dontrun{
+#' feeds <- pc_find_gtfs(livorno$area)
+#' feeds
+#' }
+pc_find_gtfs <- function(area, cache_dir = pc_cache_dir(), countries = attr(area, "country_code"),
                          max_feed_area = 500, min_stops = 10, min_share = 0.02, min_core_density = 2,
                          exclude = NULL, max_age_days = 14) {
   dir <- file.path(cache_dir, "gtfs"); dir.create(dir, showWarnings = FALSE, recursive = TRUE)
@@ -599,6 +623,8 @@ pc_national_candidates <- function(area, cache_dir, countries) {
 #' @param country ISO 3166-1 alpha-2 code.
 #' @return A character string.
 #' @export
+#' @examples
+#' pc_gtfs_hint("IT")
 pc_gtfs_hint <- function(country) {
   nap <- c(AT = "https://www.mobilitaetsverbuende.at", BE = "https://transportdata.be", CH = "https://opentransportdata.swiss",
            CZ = "https://data.gov.cz (search 'GTFS'; also the city operator's website)", DE = "https://gtfs.de",
@@ -628,12 +654,16 @@ pc_eu_countries <- c("AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR",
 #' for stops inside the region and for current service.
 #'
 #' @param area A [pc_area()] object.
-#' @param cache_dir Cache folder.
+#' @param cache_dir Cache folder (default [pc_cache_dir()]).
 #' @param countries ISO 3166-1 alpha-2 codes.
 #' @param max_candidates Most files downloaded.
 #' @return A data.table of candidate feeds in the layout [pc_find_gtfs()] uses.
 #' @export
-pc_edp_candidates <- function(area, cache_dir = "ptcompeteR_cache", countries = attr(area, "country_code"),
+#' @examples
+#' \dontrun{
+#' pc_edp_candidates(livorno$area)
+#' }
+pc_edp_candidates <- function(area, cache_dir = pc_cache_dir(), countries = attr(area, "country_code"),
                               max_candidates = 8) {
   dir <- file.path(cache_dir, "gtfs"); dir.create(dir, showWarnings = FALSE, recursive = TRUE)
   norm <- function(x) tolower(iconv(paste(unlist(x), collapse = " "), "UTF-8", "ASCII//TRANSLIT"))
@@ -708,11 +738,16 @@ utils::globalVariables("score")
 #' networks ("reseau scolaire"), mostly reserved for pupils, are left out.
 #'
 #' @param area A [pc_area()] object in France.
-#' @param cache_dir Cache folder.
+#' @param cache_dir Cache folder (default [pc_cache_dir()]).
 #' @return A data.table of candidate feeds in the layout [pc_find_gtfs()]
 #'   uses (empty if none).
 #' @export
-pc_tdg_candidates <- function(area, cache_dir = "ptcompeteR_cache") {
+#' @examples
+#' \dontrun{
+#' area <- pc_find_city("Reims")
+#' pc_tdg_candidates(area)
+#' }
+pc_tdg_candidates <- function(area, cache_dir = pc_cache_dir()) {
   dir <- file.path(cache_dir, "gtfs"); dir.create(dir, showWarnings = FALSE, recursive = TRUE)
   cat_f <- file.path(dir, "transport_data_gouv_datasets.json")
   if (!file.exists(cat_f) || difftime(Sys.time(), file.mtime(cat_f), units = "days") > 3) {
@@ -853,6 +888,15 @@ utils::globalVariables(c("feed_area", "location.bounding_box.maximum_longitude",
 #' @param days Number of days searched.
 #' @return A Date, with attribute `trips` (trips per feed on that day).
 #' @export
+#' @examples
+#' # a one-feed example: weekday service in January 2027
+#' f <- file.path(tempdir(), "feed"); dir.create(f, showWarnings = FALSE)
+#' writeLines(c(paste0("service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,",
+#'                    "start_date,end_date"),
+#'              "wk,1,1,1,1,1,0,0,20270104,20270129"), file.path(f, "calendar.txt"))
+#' writeLines("service_id,date,exception_type", file.path(f, "calendar_dates.txt"))
+#' writeLines(c("route_id,service_id,trip_id", "r,wk,t1"), file.path(f, "trips.txt"))
+#' pc_pick_date(f, from = as.Date("2027-01-04"))
 pc_pick_date <- function(gtfs, from = NULL, days = 42) {
   if (is.null(from)) {
     rg <- vapply(gtfs, pc_gtfs_range, numeric(2))
@@ -897,6 +941,9 @@ pc_pick_date <- function(gtfs, from = NULL, days = 42) {
 #' @param jobs_per_resident Jobs per resident of the core city.
 #' @return Number of jobs.
 #' @export
+#' @examples
+#' g <- data.frame(pop = c(550, 550, 1100), in_core = c(TRUE, TRUE, FALSE))
+#' pc_estimate_jobs(g)
 pc_estimate_jobs <- function(grid, working_age_share = 0.55, jobs_per_resident = 0.7) {
   round(jobs_per_resident * sum(grid$pop[grid$in_core]) / working_age_share)
 }
@@ -909,8 +956,10 @@ pc_estimate_jobs <- function(grid, working_age_share = 0.55, jobs_per_resident =
 #' ([pc_estimate_jobs()]), and calls [pc_run()]. Every input can be overridden.
 #'
 #' @param city,country City to analyse (see [pc_find_city()]).
-#' @param dir Output folder (default: a folder named after the city).
-#' @param cache_dir Shared cache for downloads.
+#' @param dir Output folder (default: a folder named after the city in
+#'   [pc_runs_dir()]).
+#' @param cache_dir Cache for downloads, shared by all cities (default
+#'   [pc_cache_dir()]; see [pc_cache_info()] and [pc_cache_clear()]).
 #' @param area,pbf,gtfs,departure,total_jobs Optional overrides of the
 #'   automatic inputs.
 #' @param extra_gtfs GTFS `.zip` files of your own, added to the feeds found
@@ -924,11 +973,19 @@ pc_estimate_jobs <- function(grid, working_age_share = 0.55, jobs_per_resident =
 #' @param ... Further arguments to [pc_run()] (e.g. `cells_args`).
 #' @return The [pc_run()] result, with the inputs used in `$inputs`.
 #' @export
-pc_run_city <- function(city, country = NULL, dir = NULL, cache_dir = "ptcompeteR_cache", area = NULL, pbf = NULL,
+#' @examples
+#' \dontrun{
+#' # needs Java 21; a first run takes a few minutes
+#' res <- pc_run_city("Livorno")
+#' res
+#' pc_map(res)
+#' pc_map_gwr(res)
+#' }
+pc_run_city <- function(city, country = NULL, dir = NULL, cache_dir = pc_cache_dir(), area = NULL, pbf = NULL,
                         gtfs = NULL, extra_gtfs = NULL, departure = NULL, total_jobs = NULL, time = "07:00:00",
                         congestion = pc_congestion_poznan(), ...) {
   started <- Sys.time()
-  if (is.null(dir)) dir <- file.path("ptcompeteR_runs", gsub("[^A-Za-z0-9]+", "_", iconv(city, to = "ASCII//TRANSLIT")))
+  if (is.null(dir)) dir <- file.path(pc_runs_dir(), gsub("[^A-Za-z0-9]+", "_", iconv(city, to = "ASCII//TRANSLIT")))
   # absolute paths: some steps (zip, Java) do not run from the R working directory
   dir.create(cache_dir, showWarnings = FALSE, recursive = TRUE)
   cache_dir <- normalizePath(cache_dir, winslash = "/")
@@ -936,6 +993,8 @@ pc_run_city <- function(city, country = NULL, dir = NULL, cache_dir = "ptcompete
   dir <- normalizePath(dir, winslash = "/")
   cli::cli_rule(left = paste("ptcompeteR \u2014", city))
   cli::cli_alert_info("a first run takes a few minutes (more when a country's map and timetables are downloaded for the first time); a repeat run takes seconds")
+  cli::cli_alert_info("results: {.path {dir}}")
+  cli::cli_alert_info("downloads: {.path {cache_dir}} (see pc_cache_info())")
   if (is.null(area)) {
     s <- pc_step("Finding the city and its commuting area (Eurostat)")
     area <- pc_find_city(city, country, cache_dir)

@@ -11,8 +11,48 @@ vignette: >
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
 ```
 
-The code is not run when the vignette is built, because routing needs a Java runtime and several
-hundred megabytes of input data.
+Routing needs a Java runtime and several hundred megabytes of open data, so most code below is shown,
+not run. The first section runs on `livorno`, a complete run for Livorno (Italy) that ships with the
+package, so everything after the routing can be tried at once.
+
+## Trying it without downloads
+
+`livorno` holds the study area, the residential cells and workplace blocks, and the car and PT times of
+all 23,780 home–work pairs:
+
+```{r, eval = TRUE}
+library(ptcompeteR)
+livorno$area
+pc_pair_summary(livorno$od)
+```
+
+Residential cells, their PT/car ratio and their priority class:
+
+```{r, eval = TRUE, warning = FALSE}
+o <- pc_origins(livorno$od, livorno$cells, livorno$area)
+o <- pc_typology(o, livorno$stops)
+table(o$priority)
+```
+
+```{r, eval = requireNamespace("ggplot2", quietly = TRUE), fig.width = 7, fig.height = 7.4, out.width = "90%"}
+pc_map(o, livorno$area, livorno$network, title = "Livorno")
+```
+
+Where 10 more departures a day at the nearest stop would lower the ratio most (geographically weighted
+regression):
+
+```{r, eval = requireNamespace("GWmodel", quietly = TRUE) && requireNamespace("ggplot2", quietly = TRUE), fig.width = 7, fig.height = 7.6, out.width = "90%"}
+gw <- pc_gwr(o)
+gw$summary
+pc_map_gwr(gw, livorno$area, livorno$network, title = "Livorno")
+```
+
+And per municipality:
+
+```{r, eval = TRUE}
+u <- pc_unit_summary(o, livorno$units)
+sf::st_drop_geometry(u)[, c("LAU_NAME", "residents", "mean_ratio", "pct_no_pt", "pct_high_priority")]
+```
 
 ## The automatic way (European cities)
 
@@ -20,7 +60,7 @@ hundred megabytes of input data.
 options(java.parameters = "-Xmx16G")   # before anything starts Java
 library(ptcompeteR)
 
-res <- pc_run_city("Leipzig", cache_dir = "cache")
+res <- pc_run_city("Leipzig")
 res                             # short summary of the run
 res$units                       # per municipality
 pc_map(res)                     # priority map on the main roads and railways
@@ -31,7 +71,7 @@ pc_plot_distance(res)           # PT/car ratio by trip length
 Several cities:
 
 ```{r}
-runs <- lapply(c("Leipzig", "Groningen", "Livorno"), pc_run_city, cache_dir = "cache")
+runs <- lapply(c("Leipzig", "Groningen", "Livorno"), pc_run_city)
 cmp <- pc_compare_cities(runs)
 pc_plot_cities(cmp)
 ```
@@ -40,6 +80,14 @@ pc_plot_cities(cmp)
 the current GTFS feeds (Mobility Database), a routing day on which all feeds run and the number of jobs
 in the city (Eurostat), then runs the whole workflow. Any of these can be passed instead
 (`area`, `pbf`, `gtfs`, `departure`, `total_jobs`, `congestion`).
+
+Downloads are kept in one cache shared by all cities (`pc_cache_dir()`), results in a folder per city
+(`pc_runs_dir()`). The cache grows by a few gigabytes per country; see what it holds and free space with:
+
+```{r}
+pc_cache_info()
+pc_cache_clear("networks")      # routing networks: rebuilt in about a minute when needed
+```
 
 The rest of this vignette goes through the same workflow step by step, which is the way to use your
 own boundaries and data, or to work outside Europe.

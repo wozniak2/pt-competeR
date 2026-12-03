@@ -6,7 +6,7 @@
 \usage{
 pc_edp_candidates(
   area,
-  cache_dir = "ptcompeteR_cache",
+  cache_dir = pc_cache_dir(),
   countries = attr(area, "country_code"),
   max_candidates = 8
 )
@@ -14,7 +14,7 @@ pc_edp_candidates(
 \arguments{
 \item{area}{A \code{\link[=pc_area]{pc_area()}} object.}
 
-\item{cache_dir}{Cache folder.}
+\item{cache_dir}{Cache folder (default \code{\link[=pc_cache_dir]{pc_cache_dir()}}).}
 
 \item{countries}{ISO 3166-1 alpha-2 codes.}
 
@@ -31,4 +31,9 @@ the city or a municipality of its commuting area (as a whole word) are
 returned with their downloadable files, skipping real-time feeds and
 single GTFS tables. Every candidate is still checked by \code{\link[=pc_find_gtfs]{pc_find_gtfs()}}
 for stops inside the region and for current service.
+}
+\examples{
+\dontrun{
+pc_edp_candidates(livorno$area)
+}
 }

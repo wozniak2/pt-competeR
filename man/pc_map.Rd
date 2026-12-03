@@ -49,3 +49,9 @@ darker outline, so that small classes stay visible on an overview map; the
 rarer classes are drawn on top. The view is zoomed to the region's main
 land area, so small offshore islands do not shrink the map.
 }
+\examples{
+if (requireNamespace("ggplot2", quietly = TRUE)) {
+  o <- pc_typology(pc_origins(livorno$od, livorno$cells, livorno$area), livorno$stops)
+  pc_map(o, livorno$area, livorno$network, title = "Livorno")
+}
+}

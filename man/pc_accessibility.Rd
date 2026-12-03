@@ -24,3 +24,7 @@ their ratio. Accessibility says how many jobs PT reaches; the PT/car ratio
 says how it compares with the car on the same trips; the two together show
 where good access still leaves PT uncompetitive.
 }
+\examples{
+a <- pc_accessibility(livorno$od, livorno$cells)
+head(a)
+}

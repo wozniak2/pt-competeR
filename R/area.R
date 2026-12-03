@@ -14,6 +14,10 @@
 #' @return An object of class `pc_area`: a list with `core`, `region` (sfc in
 #'   `crs`), `centre` (sfc point) and `crs`.
 #' @export
+#' @examples
+#' core <- sf::st_buffer(sf::st_sfc(sf::st_point(c(10.31, 43.55)), crs = 4326), 4000)
+#' region <- sf::st_buffer(core, 15000)
+#' pc_area(core, region)
 pc_area <- function(core, region, crs = NULL, centre = NULL) {
   # project first: planar repair and union avoid s2 failures on imperfect boundary files
   crs <- if (is.null(crs)) pc_utm_crs(region) else sf::st_crs(crs)
@@ -45,6 +49,8 @@ print.pc_area <- function(x, ...) {
 #' @param x sf or sfc object.
 #' @return An `sf::crs` object (WGS 84 / UTM zone).
 #' @export
+#' @examples
+#' pc_utm_crs(livorno$area$region)$input
 pc_utm_crs <- function(x) {
   b <- unname(as.numeric(sf::st_bbox(sf::st_transform(sf::st_geometry(x), 4326))))
   lon <- (b[1] + b[3]) / 2; lat <- (b[2] + b[4]) / 2

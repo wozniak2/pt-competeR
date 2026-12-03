@@ -12,6 +12,13 @@
 #' @param overwrite Rebuild even if `network.dat` exists.
 #' @return An r5r network object.
 #' @export
+#' @examples
+#' \dontrun{
+#' # needs Java 21; builds the r5r network (about a minute for a city)
+#' pbf <- pc_osm_download(livorno$area)
+#' gtfs <- pc_find_gtfs(livorno$area)$path
+#' net <- pc_network(file.path(tempdir(), "network"), pbf, gtfs)
+#' }
 pc_network <- function(dir, pbf, gtfs, memory = "16G", overwrite = FALSE) {
   if (!is.null(memory)) options(java.parameters = paste0("-Xmx", memory))
   dir.create(dir, showWarnings = FALSE, recursive = TRUE)
@@ -58,6 +65,12 @@ pc_network <- function(dir, pbf, gtfs, memory = "16G", overwrite = FALSE) {
 #'   `breakdown`, `access_time`, `wait_time`, `ride_time`, `transfer_time`,
 #'   `egress_time`, `n_rides`.
 #' @export
+#' @examples
+#' \dontrun{
+#' od <- pc_route(net, livorno$cells, livorno$departure)
+#' }
+#' # the result for Livorno, shipped with the package
+#' head(livorno$od)
 pc_route <- function(network, cells, departure, max_walk_time = 15, max_trip_duration = 90, max_rides = 3,
                      pt_window = 10L, max_car_time = 90, car_direction = c("reverse", "forward"), breakdown = TRUE,
                      out_dir = NULL, chunk = 500, n_threads = Inf) {
@@ -145,6 +158,8 @@ pc_route <- function(network, cells, departure, max_walk_time = 15, max_trip_dur
 #' distance band (stratified sample of 2,099 pairs, November 2025).
 #' @return data.frame with `lower_km`, `upper_km`, `k`.
 #' @export
+#' @examples
+#' pc_congestion_poznan()
 pc_congestion_poznan <- function() {
   data.frame(lower_km = c(0, 5, 10, 15, 20, 30), upper_km = c(5, 10, 15, 20, 30, Inf),
              k = c(0.985, 1.150, 1.250, 1.229, 1.170, 1.155))
@@ -163,6 +178,10 @@ pc_congestion_poznan <- function() {
 #' @param circuity Road distance / straight-line distance.
 #' @return `od` with `euclid_km` and `car_time_cal`.
 #' @export
+#' @examples
+#' od <- livorno$od[, c("from_id", "to_id", "car_time", "pt_time")]
+#' od <- pc_congestion(od, livorno$cells, factors = pc_congestion_poznan())
+#' summary(od$car_time_cal / od$car_time)
 pc_congestion <- function(od, cells, factors = NULL, circuity = 1.3) {
   od <- data.table::copy(od)
   O <- data.table::data.table(from_id = as.integer(cells$origins$id), ox = cells$origins$x, oy = cells$origins$y)

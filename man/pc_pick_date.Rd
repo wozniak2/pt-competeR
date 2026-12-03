@@ -24,3 +24,13 @@ its first \code{days} days across all feeds, and returns the day with the most
 trips: a typical working day, not a holiday or a gap between feed
 versions. Routing on a past date is fine as long as the feeds cover it.
 }
+\examples{
+# a one-feed example: weekday service in January 2027
+f <- file.path(tempdir(), "feed"); dir.create(f, showWarnings = FALSE)
+writeLines(c(paste0("service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,",
+                   "start_date,end_date"),
+             "wk,1,1,1,1,1,0,0,20270104,20270129"), file.path(f, "calendar.txt"))
+writeLines("service_id,date,exception_type", file.path(f, "calendar_dates.txt"))
+writeLines(c("route_id,service_id,trip_id", "r,wk,t1"), file.path(f, "trips.txt"))
+pc_pick_date(f, from = as.Date("2027-01-04"))
+}

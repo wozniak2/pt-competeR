@@ -16,3 +16,6 @@ Character vector of tile ids.
 GHSL R2023A global layers at 100 m are distributed in 1,000 km tiles of the
 Mollweide projection (ESRI:54009), named \verb{R<row>_C<col>}.
 }
+\examples{
+pc_ghs_tiles(livorno$area)
+}

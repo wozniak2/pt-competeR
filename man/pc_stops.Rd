@@ -23,3 +23,10 @@ Reads the GTFS feeds, counts departures at each stop on the routing date
 (trips whose service runs that day), and flags rail-like stops (tram,
 metro, rail; GTFS route types 0-2, 100-199, 400-405, 900-906).
 }
+\examples{
+# departures at the stops of Livorno on the routing day
+head(livorno$stops)
+\dontrun{
+stops <- pc_stops(gtfs, as.Date(livorno$departure), livorno$area)
+}
+}

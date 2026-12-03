@@ -18,3 +18,7 @@ and \code{x}, \code{y} (centroid coordinates in the area CRS).
 \description{
 Square grid over the region
 }
+\examples{
+g <- pc_grid(livorno$area)
+table(g$in_core)
+}

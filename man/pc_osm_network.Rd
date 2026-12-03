@@ -24,3 +24,11 @@ Motorways, trunk and primary roads and railway lines (without sidings and
 yards) from an OSM extract, clipped to the region and simplified, for use
 as a background in \code{\link[=pc_map]{pc_map()}}. Cached in \code{dir}.
 }
+\examples{
+# the network shipped with the example data
+table(livorno$network$type)
+\dontrun{
+pbf <- pc_osm_download(livorno$area)
+net <- pc_osm_network(pbf, livorno$area, tempdir())
+}
+}

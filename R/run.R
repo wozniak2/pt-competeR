@@ -40,6 +40,14 @@
 #'   (one-row city summary) and `timing`. The same results are written to
 #'   `dir` as GeoPackages and CSV files.
 #' @export
+#' @examples
+#' \dontrun{
+#' # your own boundary, OpenStreetMap file and timetables (needs Java 21)
+#' res <- pc_run(area = pc_area(core, region), dir = "my_city", pbf = "region.osm.pbf",
+#'               gtfs = c("bus.zip", "rail.zip"), departure = as.POSIXct("2027-01-12 07:00"),
+#'               total_jobs = 250000)
+#' res
+#' }
 pc_run <- function(area, dir, pbf, gtfs, departure, total_jobs, osm_pbf = pbf, congestion = NULL, cell = 200,
                    working_age_share = 0.55, cells_args = list(), route_args = list(), workplace_args = list(),
                    drivers = TRUE, gwr = TRUE, memory = "16G", cache_dir = file.path(dir, "inputs"), units = NULL, started = Sys.time()) {

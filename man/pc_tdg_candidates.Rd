@@ -4,12 +4,12 @@
 \alias{pc_tdg_candidates}
 \title{GTFS feeds for a French region from transport.data.gouv.fr}
 \usage{
-pc_tdg_candidates(area, cache_dir = "ptcompeteR_cache")
+pc_tdg_candidates(area, cache_dir = pc_cache_dir())
 }
 \arguments{
 \item{area}{A \code{\link[=pc_area]{pc_area()}} object in France.}
 
-\item{cache_dir}{Cache folder.}
+\item{cache_dir}{Cache folder (default \code{\link[=pc_cache_dir]{pc_cache_dir()}}).}
 }
 \value{
 A data.table of candidate feeds in the layout \code{\link[=pc_find_gtfs]{pc_find_gtfs()}}
@@ -25,4 +25,10 @@ country; the communes of the region (Eurostat LAU, whose ids are INSEE
 codes) are linked to their EPCI and region through geo.api.gouv.fr, and
 every current GTFS resource covering any of them is returned. School
 networks ("reseau scolaire"), mostly reserved for pupils, are left out.
+}
+\examples{
+\dontrun{
+area <- pc_find_city("Reims")
+pc_tdg_candidates(area)
+}
 }

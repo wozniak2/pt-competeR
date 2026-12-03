@@ -12,6 +12,9 @@
 #' @return A data.table with one row per origin (`id`) and, for each threshold
 #'   `t`, `jobs_pt_t`, `jobs_car_t` and `acc_ratio_t` (PT jobs / car jobs).
 #' @export
+#' @examples
+#' a <- pc_accessibility(livorno$od, livorno$cells)
+#' head(a)
 pc_accessibility <- function(od, cells, thresholds = c(30, 45, 60)) {
   J <- data.table::data.table(to_id = as.integer(cells$destinations$id), jobs = cells$destinations$jobs)
   x <- merge(od[, c("from_id", "to_id", "pt_time", "car_time_cal")], J, by = "to_id")
@@ -44,6 +47,9 @@ pc_accessibility <- function(od, cells, thresholds = c(30, 45, 60)) {
 #'   `residents_pt`, `pct_residents_pt`, `pct_residents_comparable`,
 #'   `mean_ratio`.
 #' @export
+#' @examples
+#' d <- pc_destinations(livorno$od, livorno$cells, livorno$area)
+#' head(sf::st_drop_geometry(d))
 pc_destinations <- function(od, cells, area, comparable = 1.5) {
   P <- data.table::data.table(from_id = as.integer(cells$origins$id), pop = cells$origins$pop)
   x <- merge(od[, c("from_id", "to_id", "ratio")], P, by = "from_id")
@@ -67,11 +73,16 @@ utils::globalVariables(c("residents_pt", "residents_car", "residents_comparable"
 #' all of Europe), with their 2021 population.
 #'
 #' @param area A [pc_area()] object.
-#' @param cache_dir Cache folder.
+#' @param cache_dir Cache folder (default [pc_cache_dir()]).
 #' @return sf polygons (area CRS) with `LAU_ID`, `LAU_NAME`, `POP_2021`,
 #'   `AREA_KM2`.
 #' @export
-pc_lau <- function(area, cache_dir = "ptcompeteR_cache") {
+#' @examples
+#' \dontrun{
+#' # downloads the Eurostat municipal boundaries once (about 90 MB)
+#' units <- pc_lau(livorno$area)
+#' }
+pc_lau <- function(area, cache_dir = pc_cache_dir()) {
   u <- sf::st_make_valid(sf::st_transform(pc_lau_read(cache_dir, area$region), area$crs))
   inside <- lengths(sf::st_intersects(suppressWarnings(sf::st_point_on_surface(u)), area$region)) > 0
   u[inside, c("LAU_ID", "LAU_NAME", "POP_2021", "AREA_KM2")]
@@ -89,6 +100,10 @@ pc_lau <- function(area, cache_dir = "ptcompeteR_cache") {
 #' @return `units` with `origins`, `residents`, `mean_ratio`, `pct_no_pt`,
 #'   `pct_high_priority` and one `pct_` column per priority class.
 #' @export
+#' @examples
+#' o <- pc_typology(pc_origins(livorno$od, livorno$cells, livorno$area), livorno$stops)
+#' u <- pc_unit_summary(o, livorno$units)
+#' sf::st_drop_geometry(u)[, c("LAU_NAME", "residents", "pct_high_priority")]
 pc_unit_summary <- function(origins, units, name_col = "LAU_NAME") {
   units <- sf::st_transform(units, sf::st_crs(origins))
   j <- sf::st_intersects(origins, units)
@@ -106,6 +121,7 @@ pc_unit_summary <- function(origins, units, name_col = "LAU_NAME") {
     for (k in cls[1:4]) d[[paste0("pct_", gsub("[^a-z]+", "_", tolower(k)))]] <- 100 * sum(w[pr %in% k], na.rm = TRUE) / sum(w)
     d
   }))
+  units <- units[, setdiff(names(units), setdiff(names(agg), "unit"))]   # a summary run again replaces the old one
   units$unit <- seq_len(nrow(units))
   out <- merge(units, agg, by = "unit", all.x = TRUE)
   out$unit <- NULL
@@ -132,6 +148,9 @@ pc_unit_summary <- function(origins, units, name_col = "LAU_NAME") {
 #' @param cells Output of [pc_cells()].
 #' @return A one-row data.frame.
 #' @export
+#' @examples
+#' o <- pc_typology(pc_origins(livorno$od, livorno$cells, livorno$area), livorno$stops)
+#' pc_coverage(o, livorno$stops, livorno$cells)
 pc_coverage <- function(origins, stops, cells) {
   O <- sf::st_transform(cells$origins, sf::st_crs(stops))
   served <- stops[stops$n_departures > 0, ]
@@ -160,6 +179,11 @@ pc_coverage <- function(origins, stops, cells) {
 #' @return A one-row data.frame. Bind several with `rbind()` (or use
 #'   [pc_compare_cities()]).
 #' @export
+#' @examples
+#' o <- pc_typology(pc_origins(livorno$od, livorno$cells, livorno$area), livorno$stops)
+#' run <- list(area = livorno$area, departure = livorno$departure, od = livorno$od,
+#'             origins = o, cells = livorno$cells)
+#' t(pc_city_summary(run))
 pc_city_summary <- function(res, name = attr(res$area, "name")) {
   if (is.null(name)) name <- NA_character_
   od <- res$od; o <- res$origins; k <- res$cells$kept
@@ -197,6 +221,12 @@ pc_city_summary <- function(res, name = attr(res$area, "name")) {
 #' @param runs A named list of [pc_run()] / [pc_run_city()] results.
 #' @return A data.frame with one row per city (see [pc_city_summary()]).
 #' @export
+#' @examples
+#' o <- pc_typology(pc_origins(livorno$od, livorno$cells, livorno$area), livorno$stops)
+#' run <- list(area = livorno$area, departure = livorno$departure, od = livorno$od,
+#'             origins = o, cells = livorno$cells)
+#' cmp <- pc_compare_cities(list(Livorno = run))
+#' cmp[, c("city", "pct_pairs_comparable", "pct_residents_high_priority")]
 pc_compare_cities <- function(runs) {
   nm <- if (is.null(names(runs))) rep(NA_character_, length(runs)) else names(runs)
   do.call(rbind, Map(function(r, n) {

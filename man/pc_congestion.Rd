@@ -24,3 +24,8 @@ r5r car times assume free-flow speeds. They are multiplied by a factor \code{k}
 that can depend on the distance between origin and destination: road
 distance is approximated as straight-line distance times \code{circuity}.
 }
+\examples{
+od <- livorno$od[, c("from_id", "to_id", "car_time", "pt_time")]
+od <- pc_congestion(od, livorno$cells, factors = pc_congestion_poznan())
+summary(od$car_time_cal / od$car_time)
+}

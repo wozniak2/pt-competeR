@@ -8,6 +8,8 @@
 #' "unexplained car dominance", a different kind of problem, is violet.
 #' @return A named character vector of hex colours.
 #' @export
+#' @examples
+#' pc_palette()
 pc_palette <- function() {
   c("High priority - no nearby stop" = "#b3261e", "High priority - infrequent service" = "#eb6834",
     "Medium priority" = "#1baf7a", "Unexplained car dominance" = "#6250d6")
@@ -58,6 +60,11 @@ pc_theme <- function(base_size = 11) {
 #'   `FALSE` when combining several maps and add it once).
 #' @return A ggplot object.
 #' @export
+#' @examples
+#' if (requireNamespace("ggplot2", quietly = TRUE)) {
+#'   o <- pc_typology(pc_origins(livorno$od, livorno$cells, livorno$area), livorno$stops)
+#'   pc_map(o, livorno$area, livorno$network, title = "Livorno")
+#' }
 pc_map <- function(origins, area = NULL, network = NULL, title = NULL, subtitle = NULL, cell = NULL, legend = "bottom",
                    caption = TRUE) {
   if (!requireNamespace("ggplot2", quietly = TRUE)) stop("pc_map() needs ggplot2")
@@ -148,6 +155,11 @@ pc_map_finish <- function(fr, title, subtitle, legend, caption) {
 #' @inheritParams pc_map
 #' @return A ggplot object.
 #' @export
+#' @examples
+#' if (requireNamespace("GWmodel", quietly = TRUE) && requireNamespace("ggplot2", quietly = TRUE)) {
+#'   o <- pc_typology(pc_origins(livorno$od, livorno$cells, livorno$area), livorno$stops)
+#'   pc_map_gwr(pc_gwr(o), livorno$area, livorno$network, title = "Livorno")
+#' }
 pc_map_gwr <- function(x, area = NULL, network = NULL, title = NULL, subtitle = NULL, cell = NULL, legend = "bottom",
                        caption = TRUE) {
   if (!requireNamespace("ggplot2", quietly = TRUE)) stop("pc_map_gwr() needs ggplot2")
@@ -204,6 +216,10 @@ utils::globalVariables("priority")
 #' @param title Optional title.
 #' @return A ggplot object.
 #' @export
+#' @examples
+#' if (requireNamespace("ggplot2", quietly = TRUE)) {
+#'   pc_plot_distance(livorno$od)
+#' }
 pc_plot_distance <- function(od, bin_km = 2, title = NULL) {
   if (is.list(od) && !is.data.frame(od)) od <- od$od
   x <- od[!is.na(od$ratio) & !is.na(od$euclid_km), c("euclid_km", "ratio")]
@@ -234,6 +250,11 @@ utils::globalVariables(c("km", "med", "lo", "hi"))
 #' @param title Optional title.
 #' @return A ggplot object.
 #' @export
+#' @examples
+#' cmp <- data.frame(city = c("A", "B"), pct_pairs_comparable = c(2.2, 4.2),
+#'                   pct_residents_high_priority = c(13, 5), pct_residents_no_pt = c(19, 10),
+#'                   jobs_pt_vs_car_60min = c(0.25, 0.21))
+#' if (requireNamespace("ggplot2", quietly = TRUE)) pc_plot_cities(cmp)
 pc_plot_cities <- function(x, title = NULL) {
   ind <- c(pct_pairs_comparable = "Home-work pairs where PT is comparable to the car (%)",
            pct_residents_high_priority = "Residents in high-priority areas (%)",

@@ -55,3 +55,11 @@ In the Poznan test the OSM variant reproduced the register-based origin
 PT/car ratio at r = 0.997 and matched district employment shares more
 closely than the register-based surface.
 }
+\examples{
+\dontrun{
+g <- pc_grid(livorno$area)
+pbf <- pc_osm_download(livorno$area)
+osm <- pc_osm_layers(pbf, livorno$area, tempdir())
+g <- pc_workplaces(g, osm, total_jobs = 44902)
+}
+}

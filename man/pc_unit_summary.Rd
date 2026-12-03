@@ -22,3 +22,8 @@ Aggregates the origins of \code{\link[=pc_typology]{pc_typology()}} to areal uni
 covered, the resident-weighted mean PT/car ratio, the share of residents
 without any PT itinerary, and the share of residents in each priority class.
 }
+\examples{
+o <- pc_typology(pc_origins(livorno$od, livorno$cells, livorno$area), livorno$stops)
+u <- pc_unit_summary(o, livorno$units)
+sf::st_drop_geometry(u)[, c("LAU_NAME", "residents", "pct_high_priority")]
+}

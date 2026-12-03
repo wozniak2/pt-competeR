@@ -8,7 +8,7 @@ pc_run_city(
   city,
   country = NULL,
   dir = NULL,
-  cache_dir = "ptcompeteR_cache",
+  cache_dir = pc_cache_dir(),
   area = NULL,
   pbf = NULL,
   gtfs = NULL,
@@ -23,9 +23,11 @@ pc_run_city(
 \arguments{
 \item{city, country}{City to analyse (see \code{\link[=pc_find_city]{pc_find_city()}}).}
 
-\item{dir}{Output folder (default: a folder named after the city).}
+\item{dir}{Output folder (default: a folder named after the city in
+\code{\link[=pc_runs_dir]{pc_runs_dir()}}).}
 
-\item{cache_dir}{Shared cache for downloads.}
+\item{cache_dir}{Cache for downloads, shared by all cities (default
+\code{\link[=pc_cache_dir]{pc_cache_dir()}}; see \code{\link[=pc_cache_info]{pc_cache_info()}} and \code{\link[=pc_cache_clear]{pc_cache_clear()}}).}
 
 \item{area, pbf, gtfs, departure, total_jobs}{Optional overrides of the
 automatic inputs.}
@@ -51,4 +53,13 @@ Finds the core and region (\code{\link[=pc_find_city]{pc_find_city()}}), downloa
 (\code{\link[=pc_osm_download]{pc_osm_download()}}) and the GTFS feeds (\code{\link[=pc_find_gtfs]{pc_find_gtfs()}}), picks a
 routing day (\code{\link[=pc_pick_date]{pc_pick_date()}}), estimates jobs if \code{total_jobs} is not given
 (\code{\link[=pc_estimate_jobs]{pc_estimate_jobs()}}), and calls \code{\link[=pc_run]{pc_run()}}. Every input can be overridden.
+}
+\examples{
+\dontrun{
+# needs Java 21; a first run takes a few minutes
+res <- pc_run_city("Livorno")
+res
+pc_map(res)
+pc_map_gwr(res)
+}
 }

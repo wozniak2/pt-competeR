@@ -24,3 +24,7 @@ the residents of the core city (GHS-POP). European core cities hold about
 Groningen 0.70). Only the job cutoff in \code{\link[=pc_cells]{pc_cells()}} depends on the
 absolute number; ratios and the typology use relative weights.
 }
+\examples{
+g <- data.frame(pop = c(550, 550, 1100), in_core = c(TRUE, TRUE, FALSE))
+pc_estimate_jobs(g)
+}

@@ -47,3 +47,9 @@ with their ranges in the legend); cells where more service does not lower
 the ratio are light grey. Same background, extent and scale bar as
 \code{\link[=pc_map]{pc_map()}}.
 }
+\examples{
+if (requireNamespace("GWmodel", quietly = TRUE) && requireNamespace("ggplot2", quietly = TRUE)) {
+  o <- pc_typology(pc_origins(livorno$od, livorno$cells, livorno$area), livorno$stops)
+  pc_map_gwr(pc_gwr(o), livorno$area, livorno$network, title = "Livorno")
+}
+}

@@ -32,6 +32,12 @@
 #'   (residents and benefit range per class), `bandwidth` (origins and share),
 #'   `r2` (GWR and OLS), `focus`, `per` and the GWmodel `model`.
 #' @export
+#' @examples
+#' if (requireNamespace("GWmodel", quietly = TRUE)) {
+#'   o <- pc_typology(pc_origins(livorno$od, livorno$cells, livorno$area), livorno$stops)
+#'   gw <- pc_gwr(o)
+#'   gw$summary
+#' }
 pc_gwr <- function(origins, predictors = c("n_transfers", "walk_share", "daily_departures", "dist_to_stop_m",
                                            "origin_dist_centre_km", "dest_dist_centre_km", "pop"),
                    focus = "daily_departures", per = 10, min_share = 0.25, max_search = 4000) {
@@ -84,11 +90,16 @@ pc_gwr <- function(origins, predictors = c("n_transfers", "walk_share", "daily_d
   cells$p_adj <- adj[[paste0(focus, "_p_fb")]]
   cells$benefit <- benefit; cells$class <- cls
   pop <- d$pop
+  # ranges with as few decimals as keep every class's two ends apart (at most 4)
+  ends <- lapply(lv[-5], function(l) { b <- benefit[cls == l]; if (length(b)) range(b) else NULL })
+  digits <- 2
+  while (digits < 4 && any(vapply(ends, function(e) !is.null(e) && round(e[1], digits) == round(e[2], digits), logical(1)))) {
+    digits <- digits + 1
+  }
+  fmt <- paste0("%.", digits, "f to %.", digits, "f")
   tab <- data.frame(class = lv, residents = vapply(lv, function(l) sum(pop[cls == l]), numeric(1)),
-                    benefit_range = vapply(lv, function(l) {
-                      b <- benefit[cls == l]
-                      if (!length(b) || l == lv[5]) "" else sprintf("%.2f to %.2f", min(b), max(b))
-                    }, character(1)), row.names = NULL)
+                    benefit_range = c(vapply(ends, function(e) if (is.null(e)) "" else sprintf(fmt, e[1], e[2]),
+                                             character(1)), ""), row.names = NULL)
   message(sprintf("GWR on %d origins: bandwidth %d nearest origins (%.0f%%), R2 %.2f (OLS %.2f); %s lowers the ratio for %.0f%% of residents",
                   n, bw, 100 * bw / n, m$GW.diagnostic$gw.R2, summary(m$lm)$r.squared, focus, 100 * sum(pop[gain]) / sum(pop)))
   structure(list(origins = cells, summary = tab, bandwidth = c(origins = bw, share = bw / n),

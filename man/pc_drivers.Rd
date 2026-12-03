@@ -35,3 +35,10 @@ decomposes the SDM effects into direct, indirect and total impacts. For
 speed the spatial models use the sparse LU log-determinant and the impacts
 use simulated traces instead of eigenvalues.
 }
+\examples{
+if (requireNamespace("spatialreg", quietly = TRUE)) {
+  o <- pc_typology(pc_origins(livorno$od, livorno$cells, livorno$area), livorno$stops)
+  d <- pc_drivers(o, R = 100)
+  d$impacts
+}
+}

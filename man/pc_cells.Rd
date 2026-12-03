@@ -49,3 +49,12 @@ residents, as in the reference study (in the Poznan test this keeps 86\% of
 residents; \code{min_pop = 30} keeps 58\% and routes about a third faster), and
 destinations are merged into 400 m job-weighted blocks with at least 50 jobs.
 }
+\examples{
+# a synthetic surface: residents outside the core, jobs inside it
+g <- pc_grid(livorno$area)
+set.seed(1)
+g$pop <- ifelse(g$in_core, 0, stats::rpois(nrow(g), 20))
+g$jobs <- ifelse(g$in_core, stats::rpois(nrow(g), 60), 0)
+cl <- pc_cells(g)
+cl$kept
+}

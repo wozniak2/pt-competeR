@@ -15,3 +15,6 @@ An \code{sf::crs} object (WGS 84 / UTM zone).
 \description{
 UTM CRS of the centre of a geometry's bounding box
 }
+\examples{
+pc_utm_crs(livorno$area$region)$input
+}

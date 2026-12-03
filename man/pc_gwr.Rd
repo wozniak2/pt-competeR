@@ -56,3 +56,10 @@ neighbourhoods, which makes local fits singular. Local p-values with the
 Fotheringham-Byrne adjustment for multiple tests
 (\code{\link[GWmodel:gwr.t.adjust]{GWmodel::gwr.t.adjust()}}) are returned but not used for the map.
 }
+\examples{
+if (requireNamespace("GWmodel", quietly = TRUE)) {
+  o <- pc_typology(pc_origins(livorno$od, livorno$cells, livorno$area), livorno$stops)
+  gw <- pc_gwr(o)
+  gw$summary
+}
+}

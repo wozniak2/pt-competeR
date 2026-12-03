@@ -26,3 +26,11 @@ Copies the OSM \code{.pbf} and GTFS \code{.zip} files into \code{dir} and builds
 network there; an existing \code{network.dat} is reused. Java memory must be set
 before rJava starts, so call this before anything else that loads r5r.
 }
+\examples{
+\dontrun{
+# needs Java 21; builds the r5r network (about a minute for a city)
+pbf <- pc_osm_download(livorno$area)
+gtfs <- pc_find_gtfs(livorno$area)$path
+net <- pc_network(file.path(tempdir(), "network"), pbf, gtfs)
+}
+}

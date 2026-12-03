@@ -21,3 +21,9 @@ ratio, shares of pairs by class, resident-weighted origin ratio, share of
 residents without PT and in the high-priority classes, spatial
 clustering, and job accessibility by PT relative to car.
 }
+\examples{
+o <- pc_typology(pc_origins(livorno$od, livorno$cells, livorno$area), livorno$stops)
+run <- list(area = livorno$area, departure = livorno$departure, od = livorno$od,
+            origins = o, cells = livorno$cells)
+t(pc_city_summary(run))
+}

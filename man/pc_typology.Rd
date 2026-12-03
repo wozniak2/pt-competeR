@@ -59,3 +59,7 @@ frequency;
 \item Low priority: below the population threshold.
 }
 }
+\examples{
+o <- pc_typology(pc_origins(livorno$od, livorno$cells, livorno$area), livorno$stops)
+table(o$priority)
+}

@@ -11,6 +11,11 @@
 #' @param dir Output folder.
 #' @return A list with paths `points` and `multipolygons`.
 #' @export
+#' @examples
+#' \dontrun{
+#' pbf <- pc_osm_download(livorno$area)
+#' osm <- pc_osm_layers(pbf, livorno$area, tempdir())
+#' }
 pc_osm_layers <- function(pbf, area, dir) {
   dir.create(dir, showWarnings = FALSE, recursive = TRUE)
   bb <- as.character(pc_bbox_ll(area, buffer = 1000))
@@ -43,6 +48,13 @@ pc_osm_layers <- function(pbf, area, dir) {
 #' @return sf lines (area CRS) with a column `type`: `"motorway"` (motorways
 #'   and trunk roads), `"primary"` or `"rail"`.
 #' @export
+#' @examples
+#' # the network shipped with the example data
+#' table(livorno$network$type)
+#' \dontrun{
+#' pbf <- pc_osm_download(livorno$area)
+#' net <- pc_osm_network(pbf, livorno$area, tempdir())
+#' }
 pc_osm_network <- function(pbf, area, dir, tolerance = 25) {
   dir.create(dir, showWarnings = FALSE, recursive = TRUE)
   f <- file.path(dir, sprintf("osm_network_%s.rds", pc_key(pbf, area)))

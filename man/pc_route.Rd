@@ -68,3 +68,10 @@ streets and turn restrictions make them differ by a minute or so). Origins
 are processed in chunks that are written to \code{out_dir} as they finish, so an
 interrupted run resumes where it stopped.
 }
+\examples{
+\dontrun{
+od <- pc_route(net, livorno$cells, livorno$departure)
+}
+# the result for Livorno, shipped with the package
+head(livorno$od)
+}

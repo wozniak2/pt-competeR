@@ -40,7 +40,7 @@ remotes::install_github("wozniak2/pt-competeR")
 
 | Requirement | Why | How |
 |---|---|---|
-| **Java 21** | routing with [r5r](https://ipeagit.github.io/r5r/) | [Adoptium Temurin 21](https://adoptium.net/) |
+| **Java 21** | routing with [r5r](https://CRAN.R-project.org/package=r5r) | [Adoptium Temurin 21](https://adoptium.net/) |
 | **osmium** (recommended) | clips OpenStreetMap extracts to the region and merges them across borders | `conda install -c conda-forge osmium-tool` · `apt install osmium-tool` · `brew install osmium-tool`; set `PTCOMPETER_OSMIUM` if it is not on the `PATH` |
 | **GWmodel** (optional) | the [frequency map](#where-more-frequent-service-helps-most) | `install.packages("GWmodel")` |
 
@@ -50,7 +50,7 @@ remotes::install_github("wozniak2/pt-competeR")
 options(java.parameters = "-Xmx16G")   # memory for routing; set before anything starts Java
 library(ptcompeteR)
 
-res <- pc_run_city("Poznan", cache_dir = "cache")
+res <- pc_run_city("Poznan")
 res
 ```
 
@@ -97,6 +97,9 @@ with the number of residential cells:
   few GB): add 5–15 minutes. Later cities in that country reuse them.
 - **Large metropolitan areas** are capped at 13,500 origin blocks; the Madrid area takes about 50 minutes.
 - **A repeat run** reads every step from the cache; a changed setting recomputes only what depends on it.
+- **Disk space**: downloads are kept in one cache shared by all cities (`pc_cache_dir()`), a few GB
+  per country. `pc_cache_info()` shows what it holds; `pc_cache_clear("networks")` frees the largest
+  part, which is rebuilt in about a minute when needed.
 
 The console reports each stage as it starts and finishes, with its time (`✔ Timetables (GTFS) [4 s]`),
 a progress bar with the time left for the PT routing, and the total (`✔ Done in 4.1 min`).
@@ -116,7 +119,7 @@ a progress bar with the time left for the PT routing, and the total (`✔ Done i
 ## Comparing cities
 
 ```r
-runs <- lapply(c("Poznan", "Leipzig", "Groningen", "Livorno"), pc_run_city, cache_dir = "cache")
+runs <- lapply(c("Poznan", "Leipzig", "Groningen", "Livorno"), pc_run_city)
 cmp <- pc_compare_cities(runs)
 pc_plot_cities(cmp)
 ```
@@ -160,10 +163,10 @@ stop and departures there:
 
 | | Class | Meaning |
 |---|---|---|
-| <img src="man/figures/swatch-nostop.svg" width="14"> | High priority – no nearby stop | populated, nearest stop 600 m or more away |
-| <img src="man/figures/swatch-infreq.svg" width="14"> | High priority – infrequent service | populated, stop nearby but few departures, or no PT route to the city |
-| <img src="man/figures/swatch-medium.svg" width="14"> | Medium priority | populated, stop 300–600 m away with adequate frequency |
-| <img src="man/figures/swatch-unexpl.svg" width="14"> | Unexplained car dominance | populated, frequent stop within 300 m, yet PT still uncompetitive |
+| <img src="man/figures/swatch-nostop.svg" width="14" alt="red swatch"> | High priority – no nearby stop | populated, nearest stop 600 m or more away |
+| <img src="man/figures/swatch-infreq.svg" width="14" alt="orange swatch"> | High priority – infrequent service | populated, stop nearby but few departures, or no PT route to the city |
+| <img src="man/figures/swatch-medium.svg" width="14" alt="green swatch"> | Medium priority | populated, stop 300–600 m away with adequate frequency |
+| <img src="man/figures/swatch-unexpl.svg" width="14" alt="violet swatch"> | Unexplained car dominance | populated, frequent stop within 300 m, yet PT still uncompetitive |
 
 ## Where more frequent service helps most
 
@@ -174,7 +177,7 @@ most. `pc_run_city()` fits the model automatically when GWmodel is installed:
 
 ```r
 install.packages("GWmodel")                 # once, before pc_run_city()
-res <- pc_run_city("Poznan", cache_dir = "cache")
+res <- pc_run_city("Poznan")
 
 pc_map_gwr(res)                             # the map below
 res$gwr$summary                             # residents and effect range per class
@@ -261,6 +264,14 @@ look incomplete. On 20 randomly drawn cities of 150,000–500,000 residents, wit
 Every step is its own function (`pc_area()`, `pc_population()`, `pc_workplaces()`, `pc_cells()`,
 `pc_route()`, `pc_typology()`, `pc_drivers()`, `pc_gwr()`, …), and `pc_run()` chains them for any
 boundary, OpenStreetMap file and timetables, inside or outside Europe. See `vignette("ptcompeteR")`.
+
+To try every step after the routing without Java or downloads, use `livorno`, a complete run for
+Livorno that ships with the package:
+
+```r
+o <- pc_typology(pc_origins(livorno$od, livorno$cells, livorno$area), livorno$stops)
+pc_map(o, livorno$area, livorno$network)
+```
 
 ## Citation
 

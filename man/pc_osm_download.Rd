@@ -4,12 +4,12 @@
 \alias{pc_osm_download}
 \title{Download the OpenStreetMap extract covering the region}
 \usage{
-pc_osm_download(area, cache_dir = "ptcompeteR_cache", max_gb = 2)
+pc_osm_download(area, cache_dir = pc_cache_dir(), max_gb = 2)
 }
 \arguments{
 \item{area}{A \code{\link[=pc_area]{pc_area()}} object.}
 
-\item{cache_dir}{Cache folder.}
+\item{cache_dir}{Cache folder (default \code{\link[=pc_cache_dir]{pc_cache_dir()}}).}
 
 \item{max_gb}{Largest total download accepted.}
 }
@@ -23,4 +23,9 @@ taken: the smallest Geofabrik extract that contains the whole region, or
 the set of smaller extracts (states, provinces) that together cover it. A
 set of extracts is clipped and merged with osmium, so a city on a state
 border (Leipzig: Saxony + Saxony-Anhalt) does not need a whole-country file.
+}
+\examples{
+\dontrun{
+pbf <- pc_osm_download(livorno$area)
+}
 }

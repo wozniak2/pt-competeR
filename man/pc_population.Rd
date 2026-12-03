@@ -22,3 +22,10 @@ comparable. Set to 1 to keep total population.}
 \description{
 Residents per grid cell from GHS-POP
 }
+\examples{
+\dontrun{
+g <- pc_grid(livorno$area)
+g <- pc_population(g, pc_ghs_download(livorno$area, "pop", dir = tempdir()))
+sum(g$pop)
+}
+}

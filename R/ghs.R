@@ -5,6 +5,8 @@
 #' @param area A [pc_area()] object, or any sf/sfc object.
 #' @return Character vector of tile ids.
 #' @export
+#' @examples
+#' pc_ghs_tiles(livorno$area)
 pc_ghs_tiles <- function(area) {
   g <- if (inherits(area, "pc_area")) area$region else sf::st_geometry(area)
   b <- unname(as.numeric(sf::st_bbox(sf::st_transform(g, "ESRI:54009"))))
@@ -40,6 +42,11 @@ pc_ghs_url <- function(product, epoch, tile) {
 #' @param timeout Download timeout in seconds.
 #' @return Path to the clipped GeoTIFF (Mollweide).
 #' @export
+#' @examples
+#' \dontrun{
+#' # downloads GHSL tiles (about 100 MB each)
+#' pop <- pc_ghs_download(livorno$area, "pop", dir = tempdir())
+#' }
 pc_ghs_download <- function(area, product = c("pop", "nres"), dir, epoch = 2025, timeout = 1800) {
   product <- match.arg(product)
   dir.create(dir, showWarnings = FALSE, recursive = TRUE)

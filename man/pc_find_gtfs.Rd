@@ -6,7 +6,7 @@
 \usage{
 pc_find_gtfs(
   area,
-  cache_dir = "ptcompeteR_cache",
+  cache_dir = pc_cache_dir(),
   countries = attr(area, "country_code"),
   max_feed_area = 500,
   min_stops = 10,
@@ -20,7 +20,7 @@ pc_find_gtfs(
 \item{area}{A \code{\link[=pc_area]{pc_area()}} object (from \code{\link[=pc_find_city]{pc_find_city()}}, which sets the
 country code).}
 
-\item{cache_dir}{Cache folder.}
+\item{cache_dir}{Cache folder (default \code{\link[=pc_cache_dir]{pc_cache_dir()}}).}
 
 \item{countries}{ISO 3166-1 alpha-2 codes of the feeds considered (default:
 the city's country; add neighbours for border regions).}
@@ -60,4 +60,10 @@ open (the current timetable), else from the catalogue's copy. Feeds that
 never run at the same time as the main feed (the one with most stops in
 the region) are dropped. For French regions the national access point
 transport.data.gouv.fr is searched as well (\code{\link[=pc_tdg_candidates]{pc_tdg_candidates()}}).
+}
+\examples{
+\dontrun{
+feeds <- pc_find_gtfs(livorno$area)
+feeds
+}
 }

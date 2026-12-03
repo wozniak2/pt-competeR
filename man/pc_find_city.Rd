@@ -7,7 +7,7 @@
 pc_find_city(
   city,
   country = NULL,
-  cache_dir = "ptcompeteR_cache",
+  cache_dir = pc_cache_dir(),
   source = c("auto", "eurostat", "ghsl"),
   fallback_buffer_km = 20,
   shared_fua = c("split", "whole")
@@ -18,7 +18,8 @@ pc_find_city(
 
 \item{country}{Optional country name (English) to disambiguate.}
 
-\item{cache_dir}{Folder for the boundary files (downloaded once).}
+\item{cache_dir}{Folder for the boundary files, downloaded once (default
+\code{\link[=pc_cache_dir]{pc_cache_dir()}}).}
 
 \item{source}{\code{"auto"} (Eurostat, then GHSL), \code{"eurostat"} or \code{"ghsl"}.}
 
@@ -58,4 +59,10 @@ which belong to Livorno) are dropped.
 
 For a boundary you trust more (an official metropolitan area), build the
 area yourself with \code{\link[=pc_area]{pc_area()}}.
+}
+\examples{
+\dontrun{
+area <- pc_find_city("Groningen")
+area
+}
 }

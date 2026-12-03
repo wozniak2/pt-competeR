@@ -23,3 +23,8 @@ by straight-line distance between home and work, over the pairs with a PT
 itinerary. In the reference study PT was least competitive on short trips,
 where fixed walking and waiting times weigh most.
 }
+\examples{
+if (requireNamespace("ggplot2", quietly = TRUE)) {
+  pc_plot_distance(livorno$od)
+}
+}

@@ -13,3 +13,6 @@ data.frame with \code{lower_km}, \code{upper_km}, \code{k}.
 Ratio of TomTom 07:00 travel times to r5r free-flow car times, by road
 distance band (stratified sample of 2,099 pairs, November 2025).
 }
+\examples{
+pc_congestion_poznan()
+}

@@ -16,3 +16,6 @@ itinerary, and of all pairs) plus median PT and car times.
 \description{
 Summary of pairs by ratio class
 }
+\examples{
+pc_pair_summary(livorno$od)
+}

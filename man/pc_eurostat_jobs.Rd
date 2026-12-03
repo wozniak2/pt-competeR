@@ -17,3 +17,8 @@ Number of jobs with attribute \code{year}, or \code{NULL} if not available.
 Latest value of "total employment/jobs (workplace based)" (\code{urb_clma},
 indicator \code{EC2020V}) for an Urban Audit city.
 }
+\examples{
+\dontrun{
+pc_eurostat_jobs("PL005C")   # Poznan
+}
+}

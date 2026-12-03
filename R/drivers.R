@@ -16,6 +16,12 @@
 #'   data.frame (AIC, log-likelihood) and `impacts` (direct, indirect, total
 #'   effects with p-values).
 #' @export
+#' @examples
+#' if (requireNamespace("spatialreg", quietly = TRUE)) {
+#'   o <- pc_typology(pc_origins(livorno$od, livorno$cells, livorno$area), livorno$stops)
+#'   d <- pc_drivers(o, R = 100)
+#'   d$impacts
+#' }
 pc_drivers <- function(origins, predictors = c("n_transfers", "walk_share", "daily_departures", "dist_to_stop_m",
                                                "origin_dist_centre_km", "dest_dist_centre_km", "pop", "nearest_is_rail"),
                        k = 8, R = 500) {

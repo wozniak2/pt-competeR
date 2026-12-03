@@ -49,6 +49,12 @@ pc_active_services <- function(cal, cd, date) {
 #' @return sf points (area CRS) with `stop_id`, `feed`, `n_departures`,
 #'   `is_rail`.
 #' @export
+#' @examples
+#' # departures at the stops of Livorno on the routing day
+#' head(livorno$stops)
+#' \dontrun{
+#' stops <- pc_stops(gtfs, as.Date(livorno$departure), livorno$area)
+#' }
 pc_stops <- function(gtfs, date, area) {
   bb <- pc_bbox_ll(area, buffer = 2000)
   rail_types <- c(0:2, 100:199, 400:405, 900:906)

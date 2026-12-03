@@ -26,3 +26,7 @@ region can reach it by car, how many by PT, for how many PT is comparable
 with the car (ratio up to \code{comparable}), and the resident-weighted mean
 ratio. Workplaces that PT serves poorly from most of the region stand out.
 }
+\examples{
+d <- pc_destinations(livorno$od, livorno$cells, livorno$area)
+head(sf::st_drop_geometry(d))
+}

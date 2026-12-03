@@ -33,3 +33,7 @@ not the service.
 \code{quality} is \code{"good"} (PT coverage >= 80\% and car coverage >= 95\%),
 \code{"partial"} (>= 60\% and >= 80\%) or \code{"incomplete"}.
 }
+\examples{
+o <- pc_typology(pc_origins(livorno$od, livorno$cells, livorno$area), livorno$stops)
+pc_coverage(o, livorno$stops, livorno$cells)
+}

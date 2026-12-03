@@ -15,3 +15,10 @@ A data.frame with one row per city (see \code{\link[=pc_city_summary]{pc_city_su
 \description{
 Compare cities
 }
+\examples{
+o <- pc_typology(pc_origins(livorno$od, livorno$cells, livorno$area), livorno$stops)
+run <- list(area = livorno$area, departure = livorno$departure, od = livorno$od,
+            origins = o, cells = livorno$cells)
+cmp <- pc_compare_cities(list(Livorno = run))
+cmp[, c("city", "pct_pairs_comparable", "pct_residents_high_priority")]
+}

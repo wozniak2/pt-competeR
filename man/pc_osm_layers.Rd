@@ -23,3 +23,9 @@ GDAL through sf. The tags needed later are kept in GDAL's \code{other_tags}
 column. Files are named by a key of the \code{.pbf} and the area, so one \code{dir}
 can serve many cities; existing files are reused.
 }
+\examples{
+\dontrun{
+pbf <- pc_osm_download(livorno$area)
+osm <- pc_osm_layers(pbf, livorno$area, tempdir())
+}
+}

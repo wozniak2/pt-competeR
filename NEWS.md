@@ -45,11 +45,23 @@ First development release.
 * The console reports each stage with its time, a progress bar with the time left for the PT routing,
   and the total run time.
 
+## Cache and example data
+
+* Downloads go to one cache shared by all cities, `pc_cache_dir()`, and results to a folder per city
+  in `pc_runs_dir()` (standard user folders from `tools::R_user_dir()`; options
+  `ptcompeteR.cache_dir` and `ptcompeteR.runs_dir`). `pc_cache_info()` shows the size of each part and
+  `pc_cache_clear()` frees it, deleting only the known parts of a ptcompeteR cache.
+* `livorno`: a complete automatic run for Livorno, so that every step after the routing, the
+  examples and the vignette run without Java or downloads.
+* Every exported function has an example.
+
 ## Robustness
 
 * Saved steps carry a key of their inputs and settings, so changing a setting recomputes only what
   depends on it; interrupted routing resumes only with the same inputs.
 * Downloads are atomic: an interrupted download never leaves a truncated file in the cache.
+* `pc_unit_summary()` on municipalities that already carry a summary replaces it; GWR legend
+  ranges get a third decimal when two would make both ends of a class equal.
 * A relative `cache_dir` (e.g. `"cache"`) works: paths are made absolute before timetables are
   clipped and zipped.
 * Rail feeds are kept with as few as two stations in the region; constant predictors are dropped

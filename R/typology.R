@@ -30,6 +30,9 @@
 #'   outside the typology); attributes `summary` (cells and residents per
 #'   class), `moran` (global Moran's I test) and `pop_threshold`.
 #' @export
+#' @examples
+#' o <- pc_typology(pc_origins(livorno$od, livorno$cells, livorno$area), livorno$stops)
+#' table(o$priority)
 pc_typology <- function(origins, stops, pop_reference = NULL, pop_quantile = 0.8, k = 8, alpha = 0.05,
                         dist_breaks = c(300, 600, 1000), freq_quantiles = c(0.25, 0.75)) {
   stops <- sf::st_transform(stops, sf::st_crs(origins))

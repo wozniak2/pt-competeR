@@ -15,3 +15,6 @@ classes on screen together (every pair: CVD Delta E at least 9.2, normal
 vision at least 17.3, OKLab x 100). The two high-priority classes share the warm family;
 "unexplained car dominance", a different kind of problem, is violet.
 }
+\examples{
+pc_palette()
+}

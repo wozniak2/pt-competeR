@@ -5,6 +5,9 @@
 #' @return sf polygons with `cell_id`, `in_core` (centroid in the core city)
 #'   and `x`, `y` (centroid coordinates in the area CRS).
 #' @export
+#' @examples
+#' g <- pc_grid(livorno$area)
+#' table(g$in_core)
 pc_grid <- function(area, cell = 200) {
   g <- sf::st_make_grid(area$region, cellsize = cell, what = "polygons", square = TRUE)
   g <- g[lengths(sf::st_intersects(g, area$region)) > 0]
@@ -35,6 +38,12 @@ pc_zonal_sum <- function(r, grid) {
 #'   comparable. Set to 1 to keep total population.
 #' @return `grid` with a column `pop`.
 #' @export
+#' @examples
+#' \dontrun{
+#' g <- pc_grid(livorno$area)
+#' g <- pc_population(g, pc_ghs_download(livorno$area, "pop", dir = tempdir()))
+#' sum(g$pop)
+#' }
 pc_population <- function(grid, ghs_pop, working_age_share = 0.55) {
   grid$pop <- pc_zonal_sum(ghs_pop, grid) * working_age_share
   grid
@@ -70,6 +79,13 @@ pc_population <- function(grid, ghs_pop, working_age_share = 0.55) {
 #' @return `grid` with columns `jobs`, `bld` (building term) and `poi`, and
 #'   attributes `building_source` and `typed_share`.
 #' @export
+#' @examples
+#' \dontrun{
+#' g <- pc_grid(livorno$area)
+#' pbf <- pc_osm_download(livorno$area)
+#' osm <- pc_osm_layers(pbf, livorno$area, tempdir())
+#' g <- pc_workplaces(g, osm, total_jobs = 44902)
+#' }
 pc_workplaces <- function(grid, osm, total_jobs, ghs_nres = NULL, scope = c("core", "region"),
                           poi_share = 0.2, building_source = c("auto", "osm", "ghs"), min_typed_share = 0.25) {
   scope <- match.arg(scope); building_source <- match.arg(building_source)
@@ -151,6 +167,14 @@ pc_workplaces <- function(grid, osm, total_jobs, ghs_nres = NULL, scope = c("cor
 #'   `pop`/`jobs`, and projected `x`, `y`) and a `kept` table with the share of
 #'   residents and jobs retained.
 #' @export
+#' @examples
+#' # a synthetic surface: residents outside the core, jobs inside it
+#' g <- pc_grid(livorno$area)
+#' set.seed(1)
+#' g$pop <- ifelse(g$in_core, 0, stats::rpois(nrow(g), 20))
+#' g$jobs <- ifelse(g$in_core, stats::rpois(nrow(g), 60), 0)
+#' cl <- pc_cells(g)
+#' cl$kept
 pc_cells <- function(grid, min_pop = 10, min_jobs = 50, scope = c("ring_to_core", "all_to_core"),
                      dest_aggregate = 2L, origin_aggregate = 1L, max_origins = 15000) {
   scope <- match.arg(scope)

@@ -29,3 +29,7 @@ PT, weighted by the jobs at each destination (the unit of the typology and
 of the regression in the reference study). Origins without any PT
 itinerary get \code{no_pt = TRUE} and no ratio.
 }
+\examples{
+o <- pc_origins(livorno$od, livorno$cells, livorno$area)
+summary(o$ratio)
+}

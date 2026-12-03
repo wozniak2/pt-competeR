@@ -148,3 +148,25 @@ test_that("near-duplicate vertices left by unions are removed", {
   expect_equal(nrow(sf::st_coordinates(a$core)), 5)
   expect_true(all(s2::s2_is_valid(sf::st_transform(c(a$core, a$region), 4326))))
 })
+
+test_that("the cache is cleared part by part, and other files are kept", {
+  cache <- file.path(tempdir(), "pc_cache_test"); unlink(cache, recursive = TRUE)
+  dir.create(file.path(cache, "network_1"), recursive = TRUE); dir.create(file.path(cache, "gtfs"))
+  writeLines(strrep("x", 1e5), file.path(cache, "network_1", "network.dat"))
+  writeLines("y", file.path(cache, "gtfs", "clip_a.zip")); writeLines("z", file.path(cache, "gtfs", "mdb_1.zip"))
+  writeLines("keep", file.path(cache, "notes.txt"))
+  i <- pc_cache_info(cache)
+  expect_gt(i$size_mb[i$part == "networks"], 0)
+  suppressMessages(pc_cache_clear(c("networks", "clips"), cache_dir = cache, ask = FALSE))
+  expect_setequal(list.files(cache, recursive = TRUE), c("gtfs/mdb_1.zip", "notes.txt"))
+  suppressMessages(pc_cache_clear("all", cache_dir = cache, ask = FALSE))
+  expect_equal(list.files(cache, recursive = TRUE), "notes.txt")
+})
+
+test_that("the example data run through typology and municipal summary", {
+  o <- suppressWarnings(pc_typology(pc_origins(livorno$od, livorno$cells, livorno$area), livorno$stops))
+  expect_equal(nrow(o), nrow(livorno$cells$origins))
+  u <- pc_unit_summary(o, livorno$units)          # units already carry a summary: replaced, not duplicated
+  expect_equal(sum(names(u) == "pct_high_priority"), 1)
+  expect_false(any(grepl("[.](x|y)$", names(u))))
+})

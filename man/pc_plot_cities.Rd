@@ -17,3 +17,9 @@ A ggplot object.
 \description{
 Small multiples, one panel per indicator, one row per city.
 }
+\examples{
+cmp <- data.frame(city = c("A", "B"), pct_pairs_comparable = c(2.2, 4.2),
+                  pct_residents_high_priority = c(13, 5), pct_residents_no_pt = c(19, 10),
+                  jobs_pt_vs_car_60min = c(0.25, 0.21))
+if (requireNamespace("ggplot2", quietly = TRUE)) pc_plot_cities(cmp)
+}

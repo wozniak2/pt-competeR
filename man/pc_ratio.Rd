@@ -17,3 +17,8 @@ and \code{ratio_class}: PT faster (< 1), comparable (1-1.5), moderate deficit
 \description{
 PT/car travel-time ratio per pair
 }
+\examples{
+od <- livorno$od[, c("from_id", "to_id", "car_time", "pt_time")]
+od <- pc_ratio(pc_congestion(od, livorno$cells, pc_congestion_poznan()))
+table(od$ratio_class)
+}

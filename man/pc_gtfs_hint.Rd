@@ -17,3 +17,6 @@ Where a country publishes its public transport timetables (national
 access point or open-data portal), for when the automatic search finds
 none or too few.
 }
+\examples{
+pc_gtfs_hint("IT")
+}

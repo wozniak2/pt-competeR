@@ -27,3 +27,8 @@ The core city holds the destinations (workplaces); the region is the whole
 commuting area whose residents are the origins. The core is always added to
 the region.
 }
+\examples{
+core <- sf::st_buffer(sf::st_sfc(sf::st_point(c(10.31, 43.55)), crs = 4326), 4000)
+region <- sf::st_buffer(core, 15000)
+pc_area(core, region)
+}

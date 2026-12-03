@@ -34,3 +34,9 @@ writes one GeoTIFF clipped to the region. Tiles are global, so one \code{dir}
 can serve many cities; the clip is named by a key of the area. Existing
 files are reused.
 }
+\examples{
+\dontrun{
+# downloads GHSL tiles (about 100 MB each)
+pop <- pc_ghs_download(livorno$area, "pop", dir = tempdir())
+}
+}

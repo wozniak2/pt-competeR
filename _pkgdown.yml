@@ -35,6 +35,7 @@ reference:
       - pc_typology
       - pc_drivers
       - pc_gwr
+      - pc_coverage
   - title: Whole workflow
     contents:
       - pc_run
@@ -66,3 +67,11 @@ reference:
       - pc_unit_summary
       - pc_city_summary
       - pc_compare_cities
+  - title: Cache
+    contents:
+      - pc_cache_dir
+      - pc_cache_info
+      - pc_cache_clear
+  - title: Example data
+    contents:
+      - livorno

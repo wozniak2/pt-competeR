@@ -4,12 +4,12 @@
 \alias{pc_lau}
 \title{Municipal boundaries of the region (Eurostat LAU 2021)}
 \usage{
-pc_lau(area, cache_dir = "ptcompeteR_cache")
+pc_lau(area, cache_dir = pc_cache_dir())
 }
 \arguments{
 \item{area}{A \code{\link[=pc_area]{pc_area()}} object.}
 
-\item{cache_dir}{Cache folder.}
+\item{cache_dir}{Cache folder (default \code{\link[=pc_cache_dir]{pc_cache_dir()}}).}
 }
 \value{
 sf polygons (area CRS) with \code{LAU_ID}, \code{LAU_NAME}, \code{POP_2021},
@@ -19,4 +19,10 @@ sf polygons (area CRS) with \code{LAU_ID}, \code{LAU_NAME}, \code{POP_2021},
 Local administrative units (municipalities) whose interior point lies in
 the region, from the Eurostat GISCO LAU 2021 file (downloaded once, 65 MB,
 all of Europe), with their 2021 population.
+}
+\examples{
+\dontrun{
+# downloads the Eurostat municipal boundaries once (about 90 MB)
+units <- pc_lau(livorno$area)
+}
 }

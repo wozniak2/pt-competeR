@@ -27,3 +27,9 @@ with \verb{conda install -c conda-forge osmium-tool}). Without osmium the
 unclipped file is returned with a warning; everything still works, only
 slower and with more memory.
 }
+\examples{
+\dontrun{
+pbf <- pc_osm_download(livorno$area)   # already clipped when osmium is found
+clipped <- pc_osm_clip(pbf, livorno$area)
+}
+}

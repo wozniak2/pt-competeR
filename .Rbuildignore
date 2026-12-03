@@ -12,3 +12,5 @@
 ^NEWS\.md$
 ^\.gitignore$
 ^\.gitattributes$
+^data-raw$
+^cran-comments\.md$

@@ -86,3 +86,12 @@ Chains \code{\link[=pc_ghs_download]{pc_ghs_download()}}, \code{\link[=pc_osm_la
 saves its result in \code{dir} and is skipped when the file exists, so a run can
 be resumed and single steps redone by deleting their file.
 }
+\examples{
+\dontrun{
+# your own boundary, OpenStreetMap file and timetables (needs Java 21)
+res <- pc_run(area = pc_area(core, region), dir = "my_city", pbf = "region.osm.pbf",
+              gtfs = c("bus.zip", "rail.zip"), departure = as.POSIXct("2027-01-12 07:00"),
+              total_jobs = 250000)
+res
+}
+}

@@ -5,6 +5,10 @@
 #'   and `ratio_class`: PT faster (< 1), comparable (1-1.5), moderate deficit
 #'   (1.5-2), severe deficit (> 2), no PT itinerary.
 #' @export
+#' @examples
+#' od <- livorno$od[, c("from_id", "to_id", "car_time", "pt_time")]
+#' od <- pc_ratio(pc_congestion(od, livorno$cells, pc_congestion_poznan()))
+#' table(od$ratio_class)
 pc_ratio <- function(od) {
   od <- data.table::copy(od)
   if (!"car_time_cal" %in% names(od)) od[, car_time_cal := car_time]
@@ -23,6 +27,8 @@ pc_ratio <- function(od) {
 #' @return data.frame with counts and shares (shares of pairs with a PT
 #'   itinerary, and of all pairs) plus median PT and car times.
 #' @export
+#' @examples
+#' pc_pair_summary(livorno$od)
 pc_pair_summary <- function(od) {
   lv <- c("PT faster", "Comparable", "Moderate deficit", "Severe deficit", "No PT itinerary")
   n <- table(factor(od$ratio_class, levels = lv))
@@ -55,6 +61,9 @@ pc_pair_summary <- function(od) {
 #'   descriptors `n_transfers`, `walk_share`, `wait_share` (if routed with
 #'   breakdown), `dest_dist_centre_km` and `origin_dist_centre_km`.
 #' @export
+#' @examples
+#' o <- pc_origins(livorno$od, livorno$cells, livorno$area)
+#' summary(o$ratio)
 pc_origins <- function(od, cells, area) {
   D <- data.table::data.table(to_id = as.integer(cells$destinations$id), jobs = cells$destinations$jobs,
                               dx = cells$destinations$x, dy = cells$destinations$y)
