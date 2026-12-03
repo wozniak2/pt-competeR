@@ -135,7 +135,7 @@ pc_unit_summary <- function(origins, units, name_col = "LAU_NAME", core = NULL) 
                     mean_ratio = if (any(r)) sum(z$ratio[r] * w[r]) / sum(w[r]) else NA_real_,
                     pct_no_pt = 100 * sum(w[z$no_pt]) / sum(w),
                     pct_high_priority = 100 * sum(w[pr %in% cls[1:2]], na.rm = TRUE) / sum(w))
-    for (k in cls[1:4]) d[[paste0("pct_", gsub("[^a-z]+", "_", tolower(k)))]] <- 100 * sum(w[pr %in% k], na.rm = TRUE) / sum(w)
+    for (k in setdiff(cls, "Low priority")) d[[paste0("pct_", gsub("[^a-z]+", "_", tolower(k)))]] <- 100 * sum(w[pr %in% k], na.rm = TRUE) / sum(w)
     d
   }))
   units <- units[, setdiff(names(units), setdiff(names(agg), "unit"))]   # a summary run again replaces the old one
@@ -156,6 +156,9 @@ pc_unit_summary <- function(origins, units, name_col = "LAU_NAME", core = NULL) 
 #'   not the service.
 #' * `car_coverage_pct`: residents the car reaches within the car limit.
 #' * `pt_reached_pct`: residents with at least one PT itinerary to the city.
+#' * `no_timetable_pct`: residents whose only stop within 600 m is mapped in
+#'   OpenStreetMap but served by no timetable (NA without [pc_osm_stops()];
+#'   see [pc_typology()]).
 #'
 #' `quality` is `"good"` (PT coverage >= 80% and car coverage >= 95%),
 #' `"partial"` (>= 60% and >= 80%) or `"incomplete"`.
@@ -180,8 +183,16 @@ pc_coverage <- function(origins, stops, cells) {
   pt_ok <- as.integer(O$id) %in% origins$id[!origins$no_pt]
   pt_cov <- 100 * sum(w[near]) / tot; car_cov <- 100 * sum(w[car_ok]) / tot
   q <- if (pt_cov >= 80 && car_cov >= 95) "good" else if (pt_cov >= 60 && car_cov >= 80) "partial" else "incomplete"
+  # residents whose only stop within 600 m is one mapped in OSM that no timetable serves
+  gap <- if (!is.null(origins$dist_to_untimetabled_stop_m)) {
+    o <- sf::st_drop_geometry(origins)[, c("id", "dist_to_stop_m", "dist_to_untimetabled_stop_m")]
+    i <- match(as.integer(O$id), o$id)
+    !is.na(i) & o$dist_to_untimetabled_stop_m[i] < 600 & o$dist_to_stop_m[i] >= 600
+  } else NULL
   data.frame(pt_coverage_pct = round(pt_cov, 1), car_coverage_pct = round(car_cov, 1),
-             pt_reached_pct = round(100 * sum(w[pt_ok]) / tot, 1), served_stops = nrow(served), quality = q)
+             pt_reached_pct = round(100 * sum(w[pt_ok]) / tot, 1),
+             no_timetable_pct = if (is.null(gap)) NA_real_ else round(100 * sum(w[gap]) / tot, 1),
+             served_stops = nrow(served), quality = q)
 }
 
 #' One-row summary of a city run
@@ -210,7 +221,8 @@ pc_city_summary <- function(res, name = attr(res$area, "name", exact = TRUE)) {
   hp <- levels(o$priority)[1:2]
   acc <- if (!is.null(o$acc_ratio_60)) stats::weighted.mean(o$acc_ratio_60, w, na.rm = TRUE) else NA_real_
   cov <- if (!is.null(res$coverage)) res$coverage else
-    data.frame(pt_coverage_pct = NA_real_, car_coverage_pct = NA_real_, pt_reached_pct = NA_real_, served_stops = NA_integer_,
+    data.frame(pt_coverage_pct = NA_real_, car_coverage_pct = NA_real_, pt_reached_pct = NA_real_, no_timetable_pct = NA_real_,
+               served_stops = NA_integer_,
                quality = NA_character_)
   out <- data.frame(
     city = name,
@@ -228,6 +240,7 @@ pc_city_summary <- function(res, name = attr(res$area, "name", exact = TRUE)) {
     mean_origin_ratio = round(sum(o$ratio[r] * w[r]) / sum(w[r]), 2),
     pct_residents_no_pt = round(100 * sum(w[o$no_pt]) / sum(w), 1),
     pct_residents_high_priority = round(100 * sum(w[pr %in% hp]) / sum(w), 1),
+    pct_residents_no_timetable_data = round(100 * sum(w[pr %in% "No timetable data"]) / sum(w), 1),
     morans_i = round(unname(attr(o, "moran")$estimate[1]), 3),
     jobs_pt_vs_car_60min = round(acc, 3)
   )

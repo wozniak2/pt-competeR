@@ -35,6 +35,51 @@ pc_osm_layers <- function(pbf, area, dir) {
   out
 }
 
+#' Public transport stops mapped in OpenStreetMap
+#'
+#' Bus stops, tram stops, platforms and railway stations or halts from an OSM
+#' extract, clipped to the region. [pc_typology()] compares them with the
+#' timetable stops: a stop in OSM with no GTFS stop near it marks a place
+#' where service probably exists but is missing from the timetables. Cached in
+#' `dir`.
+#'
+#' @param pbf Path to an `.osm.pbf` file covering the region.
+#' @param area A [pc_area()] object.
+#' @param dir Output folder.
+#' @return sf points (area CRS) with a column `type`: `"bus"`, `"tram"` or
+#'   `"rail"`.
+#' @export
+#' @examples
+#' \dontrun{
+#' pbf <- pc_osm_download(livorno$area)
+#' s <- pc_osm_stops(pbf, livorno$area, tempdir())
+#' table(s$type)
+#' }
+pc_osm_stops <- function(pbf, area, dir) {
+  dir.create(dir, showWarnings = FALSE, recursive = TRUE)
+  f <- file.path(dir, sprintf("osm_stops_%s.rds", pc_key(pbf, area)))
+  if (file.exists(f)) return(readRDS(f))
+  g <- tempfile(fileext = ".gpkg"); on.exit(unlink(g))
+  tag <- function(k, v) sprintf("other_tags LIKE '%%\"%s\"=>\"%s\"%%'", k, v)
+  where <- paste(c("highway = 'bus_stop'", tag("public_transport", "platform"), tag("public_transport", "stop_position"),
+                   tag("railway", "tram_stop"), tag("railway", "station"), tag("railway", "halt")), collapse = " OR ")
+  sf::gdal_utils("vectortranslate", pbf, g, quiet = TRUE,
+                 options = c("-spat", as.character(pc_bbox_ll(area, buffer = 1000)), "-where", where,
+                             "-nln", "points", "points"))
+  x <- sf::st_read(g, quiet = TRUE)
+  tags <- if (is.null(x$other_tags)) rep(NA_character_, nrow(x)) else x$other_tags
+  rw <- pc_tag(tags, "railway")
+  pt_off <- grepl("\"(disused|abandoned|construction|proposed)", tags) |
+    pc_tag(tags, "railway") %in% c("disused", "abandoned") | pc_tag(tags, "usage") %in% c("tourism", "freight")
+  type <- ifelse(rw %in% c("station", "halt") & !grepl("\"(subway|light_rail)\"=>\"yes\"", tags), "rail",
+          ifelse(rw %in% "tram_stop" | grepl("\"tram\"=>\"yes\"", tags), "tram", "bus"))
+  x <- sf::st_sf(type = type, geometry = sf::st_geometry(x))[!pt_off, ]
+  x <- sf::st_transform(x, area$crs)
+  x <- x[lengths(sf::st_intersects(x, sf::st_buffer(area$region, 1000))) > 0, ]
+  saveRDS(x, f)
+  x
+}
+
 #' Main transport network for map backgrounds
 #'
 #' Motorways, trunk and primary roads and railway lines (without sidings and

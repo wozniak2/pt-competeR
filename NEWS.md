@@ -74,6 +74,10 @@ First development release.
 
 ## Robustness
 
+* Missing timetables are no longer counted as high priority: `pc_osm_stops()` reads the bus, tram and
+  rail stops mapped in OpenStreetMap, and a cell that would be "High priority - no nearby stop" while a
+  mapped stop no timetable serves lies within 600 m becomes "No timetable data" (grey on the map, its
+  own column in the city and municipal summaries, `no_timetable_pct` in `pc_coverage()`).
 * Street maps: the smallest Geofabrik subregions are preferred over the country or region that contains
   them (Liverpool: Merseyside, Cheshire, Lancashire and Greater Manchester, 144 MB, instead of all of
   England, 1.5 GB); a single small extract is used without osmium; without osmium the run says how much

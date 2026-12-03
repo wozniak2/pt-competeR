@@ -5,14 +5,16 @@
 #' Validated for colour-vision deficiencies on light backgrounds with all four
 #' classes on screen together (every pair: CVD Delta E at least 9.2, normal
 #' vision at least 17.3, OKLab x 100). The two high-priority classes share the warm family;
-#' "unexplained car dominance", a different kind of problem, is violet.
+#' "unexplained car dominance", a different kind of problem, is violet. Cells with
+#' no timetable data (a stop mapped in OpenStreetMap that no timetable serves)
+#' are neutral grey: missing data, not a result.
 #' @return A named character vector of hex colours.
 #' @export
 #' @examples
 #' pc_palette()
 pc_palette <- function() {
   c("High priority - no nearby stop" = "#b3261e", "High priority - infrequent service" = "#eb6834",
-    "Medium priority" = "#1baf7a", "Unexplained car dominance" = "#6250d6")
+    "Medium priority" = "#1baf7a", "Unexplained car dominance" = "#6250d6", "No timetable data" = "#9b9993")
 }
 
 pc_ink <- c(primary = "#0b0b0b", secondary = "#52514e", muted = "#8a8984", grid = "#e8e6e1",
@@ -37,7 +39,8 @@ pc_theme <- function(base_size = 11) {
 
 #' Map of the PT investment priority typology
 #'
-#' Residential cells in the four priority classes on the commuting region,
+#' Residential cells in the four priority classes on the commuting region
+#' (and, in grey, cells with no timetable data; see [pc_typology()]),
 #' with the core city in grey, the main transport network (motorways and
 #' trunk roads, primary roads, railways) underneath, a scale bar and (by
 #' default) a subtitle with the number of residents in high-priority areas.
@@ -77,16 +80,20 @@ pc_map <- function(origins, area = NULL, network = NULL, title = NULL, subtitle 
   }
   if (is.null(cell)) cell <- if (!is.null(attr(origins, "cell"))) attr(origins, "cell") else 200
   pal <- pc_palette(); lv <- names(pal)
-  edge <- stats::setNames(c("#6e1610", "#a8431b", "#0c6b49", "#3b2e9a"), lv)   # darker outline of each class
+  edge <- stats::setNames(c("#6e1610", "#a8431b", "#0c6b49", "#3b2e9a", "#5f5d58"), lv)   # darker outline of each class
   fr <- pc_map_frame(origins, area, cell)
+  if (!any(origins$priority %in% lv[5])) { pal <- pal[1:4]; edge <- edge[1:4]; lv <- lv[1:4] }   # grey class only when present
   o <- origins[!is.na(origins$priority) & origins$priority %in% lv, ]
   o <- sf::st_sf(priority = factor(o$priority, levels = lv),
                  geometry = sf::st_buffer(sf::st_geometry(o), fr$half, endCapStyle = "SQUARE"))
-  o <- o[order(match(as.character(o$priority), lv[c(1, 2, 4, 3)])), ]   # rare classes last, on top
+  o <- o[order(match(as.character(o$priority), lv[c(5, 1, 2, 4, 3)])), ]   # missing data first, rare classes last, on top
   if (is.null(subtitle)) {
     wp <- origins$pop; hp <- !is.na(origins$priority) & origins$priority %in% lv[1:2]
     subtitle <- sprintf("%s residents (%.0f%%) live in high-priority areas",
                         format(round(sum(wp[hp]), -2), big.mark = ","), 100 * sum(wp[hp]) / sum(wp))
+    nt <- origins$priority %in% "No timetable data"
+    if (any(nt)) subtitle <- paste0(subtitle, sprintf("; %s (%.0f%%) near stops with no timetable data",
+                                                      format(round(sum(wp[nt]), -2), big.mark = ","), 100 * sum(wp[nt]) / sum(wp)))
   }
   if (identical(subtitle, NA)) subtitle <- NULL
   pc_map_base(area, network) +

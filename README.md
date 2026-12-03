@@ -63,12 +63,13 @@ res
 Routing day "2026-12-08" · region 2280 km² · core 262 km²
 6,121 residential cells × 561 workplace blocks = 3,433,881 pairs (84.4% of residents)
 Median PT 69.5 min vs car 28.8 min · median ratio 2.41
-PT comparable to the car on 2.2% of pairs; 13.4% of residents in high-priority areas
+PT comparable to the car on 2.2% of pairs; 9% of residents in high-priority areas
 ✔ Input data good: 91.9% of residents within 1 km of a served stop, car reaches 100%
-High priority - no nearby stop: 16,578 residents in 395 cells
+High priority - no nearby stop: 7,467 residents in 193 cells
 High priority - infrequent service: 11,330 residents in 249 cells
 Medium priority: 3,042 residents in 67 cells
 Unexplained car dominance: 6,566 residents in 133 cells
+No timetable data: 9,110 residents in 202 cells
 More frequent service would lower the ratio most for 39,500 residents (local GWR, top quarter of effects)
 pc_map(res) · pc_map_gwr(res) · res$units · res$drivers$impacts
 ```
@@ -97,7 +98,8 @@ The analysis is only as good as its inputs. Two of them are worth checking for e
    by whole weeks (the days of the week are kept), and the run warns. Service may have changed since,
    and a network missing from every catalogue leaves most residents with no PT. Look at the `Input data`
    line of the printed result (also `res$coverage`) and at the run's warnings, which name the missing
-   or outdated feed and where to get it.
+   or outdated feed and where to get it. Places with a stop in OpenStreetMap that no timetable serves
+   are shown in grey as "No timetable data" rather than as high priority.
    When the data look incomplete, download the feeds in a browser and add them with `extra_gtfs =`;
    `pc_gtfs_hint("PL")` names where a country publishes them.
 2. **A TomTom API key**, so that car peak times come from the city's own traffic instead of factors
@@ -164,13 +166,16 @@ alt="Four indicators of PT competitiveness compared across Poznań, Leipzig, Gro
 | Pairs where PT is comparable (≤ 1.5 × car) | 2.2 % | 4.2 % | 4.1 % | 4.7 % |
 | Pairs with a severe deficit (> 2 × car) | 78 % | 71 % | 65 % | 68 % |
 | Residents with no PT route to the city | 19 % | 10 % | 20 % | 9 % |
-| Residents in high-priority areas | 13 % | 5 % | 15 % | 5 % |
+| Residents in high-priority areas | 9 % | 5 % | 14 % | 4 % |
+| Residents near stops with no timetable data | 4 % | 0.1 % | 0.2 % | 1 % |
 | Jobs within 60 min, PT as % of car | 25 % | 21 % | 21 % | 49 % |
 | Spatial clustering (Moran's I) | 0.69 | 0.74 | 0.83 | 0.66 |
 
 All inputs were found automatically, including two German states for Leipzig's OpenStreetMap data
 and Germany's national timetable (its regional feed is no longer published). Livorno was drawn at
-random from the 225 European cities of 150,000–500,000 residents.
+random from the 225 European cities of 150,000–500,000 residents. Car times use the Poznań peak
+factors in every city here, so the table matches the validation below; with a TomTom key they are
+measured for each city (see below).
 
 ## How the inputs are found
 
@@ -191,6 +196,8 @@ length that were measured with TomTom for Poznań (×0.99–1.25), a moderate Eu
 API key the factors are measured for each city instead: a sample of 300 home–work pairs, spread
 over distance bands, is sent to the TomTom Routing API for the car time at the routing hour on that
 weekday (typical traffic), and each band's factor is the median of TomTom time / r5r time.
+Measured factors differ between cities: ×0.73–0.88 for Groningen and ×0.76–0.89 for Livorno, so
+their car is faster than with the Poznań factors and PT is comparable on fewer pairs.
 
 **The TomTom API is free for a limited number of requests**: a free developer account at
 [TomTom for developers](https://docs.tomtom.com/) includes, at the time of writing, 2,500
@@ -221,6 +228,7 @@ stop and departures there:
 | <img src="man/figures/swatch-infreq.svg" width="14" alt="orange swatch"> | High priority – infrequent service | populated, stop nearby but few departures, or no PT route to the city |
 | <img src="man/figures/swatch-medium.svg" width="14" alt="green swatch"> | Medium priority | populated, stop 300–600 m away with adequate frequency |
 | <img src="man/figures/swatch-unexpl.svg" width="14" alt="violet swatch"> | Unexplained car dominance | populated, frequent stop within 300 m, yet PT still uncompetitive |
+| <img src="man/figures/swatch-notimetable.svg" width="14" alt="grey swatch"> | No timetable data | would be "no nearby stop", but a stop mapped in OpenStreetMap within 600 m is served by no timetable: missing data, not a result, and not counted as high priority |
 
 ## Where more frequent service helps most
 
@@ -275,6 +283,8 @@ Results are only as good as the open timetables behind them, so every run checks
 (`pc_coverage()`), labels them *good*, *partial* or *incomplete*, and says what to do when timetables
 look incomplete. On 20 randomly drawn cities of 150,000–500,000 residents, with no manual input,
 9 give *good* results and one *partial*; the limiting factor is open timetable data, not the method.
+The shares below were computed before cells with no timetable data were set apart, so in the
+*incomplete* cities part of the high-priority share reflects missing timetables.
 
 <details>
 <summary>The 20 cities</summary>

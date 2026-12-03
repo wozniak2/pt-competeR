@@ -14,6 +14,7 @@ reference:
       - pc_ghs_download
       - pc_osm_layers
       - pc_osm_network
+      - pc_osm_stops
   - title: Population and workplaces
     contents:
       - pc_grid

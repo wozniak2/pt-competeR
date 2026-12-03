@@ -12,7 +12,11 @@
 #' * Medium priority: populated, stop 300-600 m, medium or high frequency;
 #' * Unexplained car dominance: populated, stop within 300 m, medium or high
 #'   frequency;
-#' * Low priority: below the population threshold.
+#' * Low priority: below the population threshold;
+#' * No timetable data: would be "no nearby stop", but a stop mapped in
+#'   OpenStreetMap lies within 600 m and no timetable stop is near it, so
+#'   service probably exists and is missing from the GTFS data (only with
+#'   `osm_stops`). These cells are not counted as high priority.
 #'
 #' @param origins Output of [pc_origins()].
 #' @param stops Output of [pc_stops()].
@@ -25,8 +29,11 @@
 #' @param dist_breaks Stop distance breaks (m).
 #' @param freq_quantiles Quantiles of stop departures separating low, medium
 #'   and high frequency.
+#' @param osm_stops Optional output of [pc_osm_stops()]; [pc_run()] passes it.
+#' @param match_m An OSM stop with a timetable stop within this distance (m)
+#'   counts as covered by the timetables.
 #' @return `origins` with `dist_to_stop_m`, `daily_departures`,
-#'   `nearest_is_rail`, `access`, `frequency`, `lisa` and `priority` (NA
+#'   `nearest_is_rail`, `dist_to_untimetabled_stop_m` (with `osm_stops`), `access`, `frequency`, `lisa` and `priority` (NA
 #'   outside the typology); attributes `summary` (cells and residents per
 #'   class), `moran` (global Moran's I test) and `pop_threshold`.
 #' @export
@@ -34,7 +41,8 @@
 #' o <- pc_typology(pc_origins(livorno$od, livorno$cells, livorno$area), livorno$stops)
 #' table(o$priority)
 pc_typology <- function(origins, stops, pop_reference = NULL, pop_quantile = 0.8, k = 8, alpha = 0.05,
-                        dist_breaks = c(300, 600, 1000), freq_quantiles = c(0.25, 0.75)) {
+                        dist_breaks = c(300, 600, 1000), freq_quantiles = c(0.25, 0.75),
+                        osm_stops = NULL, match_m = 200) {
   stops <- sf::st_transform(stops, sf::st_crs(origins))
   nn <- sf::st_nearest_feature(origins, stops)
   origins$dist_to_stop_m <- as.numeric(sf::st_distance(origins, stops[nn, ], by_element = TRUE))
@@ -74,9 +82,19 @@ pc_typology <- function(origins, stops, pop_reference = NULL, pop_quantile = 0.8
          ifelse(origins$no_pt | fr %in% c("No service", "Low"), "High priority - infrequent service",
          ifelse(acc == "Moderate", "Medium priority",
          "Unexplained car dominance"))))
+  # a stop mapped in OSM but absent from the timetables: missing data, not missing service
+  if (!is.null(osm_stops) && nrow(osm_stops)) {
+    osm_stops <- sf::st_transform(osm_stops, sf::st_crs(origins))
+    covered <- lengths(sf::st_is_within_distance(osm_stops, stops, match_m)) > 0
+    gap <- osm_stops[!covered, ]
+    origins$dist_to_untimetabled_stop_m <- if (nrow(gap)) {
+      as.numeric(sf::st_distance(origins, gap[sf::st_nearest_feature(origins, gap), ], by_element = TRUE))
+    } else Inf
+    cls[cls == "High priority - no nearby stop" & origins$dist_to_untimetabled_stop_m < dist_breaks[2]] <- "No timetable data"
+  }
   inside <- origins$lisa %in% c("High-High", "No PT itinerary")
   lv <- c("High priority - no nearby stop", "High priority - infrequent service", "Medium priority",
-          "Unexplained car dominance", "Low priority")
+          "Unexplained car dominance", "Low priority", "No timetable data")
   origins$priority <- factor(ifelse(inside, cls, NA), levels = lv)
   tab <- as.data.frame(stats::aggregate(origins$pop[inside], list(priority = origins$priority[inside]),
                                         function(z) c(cells = length(z), residents = sum(z))))

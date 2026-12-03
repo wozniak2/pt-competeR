@@ -97,6 +97,8 @@ pc_run <- function(area, dir, pbf, gtfs, departure, total_jobs, osm_pbf = pbf, c
   osm <- cached("OSM layers", pc_osm_layers(osm_pbf, area, file.path(cache_dir, "osm")))
   network <- cached("OSM network", tryCatch(pc_osm_network(osm_pbf, area, file.path(cache_dir, "osm")),
                                             error = function(e) { message("map network skipped: ", conditionMessage(e)); NULL }))
+  osm_stops <- cached("OSM stops", tryCatch(pc_osm_stops(osm_pbf, area, file.path(cache_dir, "osm")),
+                                            error = function(e) { message("OSM stops skipped: ", conditionMessage(e)); NULL }))
   pc_step_done(s_in)
   # keys include the method version, so results computed by older calculations are recomputed
   k_grid <- pc_key(pc_method_version, area, cell, working_age_share, total_jobs,
@@ -138,12 +140,12 @@ pc_run <- function(area, dir, pbf, gtfs, departure, total_jobs, osm_pbf = pbf, c
         pc_congestion_poznan()
       })
   }
-  k_orig <- pc_key(k_od, k_stops, if (is.data.frame(congestion)) congestion[c("lower_km", "upper_km", "k")] else congestion)
+  k_orig <- pc_key(k_od, k_stops, "osm_stops", is.null(osm_stops), if (is.data.frame(congestion)) congestion[c("lower_km", "upper_km", "k")] else congestion)
   od <- pc_ratio(pc_congestion(od, cells, congestion))   # seconds; not stored
   stops <- step("stops", "stops.rds", k_stops, pc_stops(gtfs, as.Date(departure), area))
   origins <- step("typology", "origins.rds", k_orig, {
     ref <- grid$pop[grid$pop >= 1 & !grid$in_core]
-    pc_typology(pc_origins(od, cells, area), stops, pop_reference = ref)
+    pc_typology(pc_origins(od, cells, area), stops, pop_reference = ref, osm_stops = osm_stops)
   })
   drv <- if (drivers) step("drivers", "drivers.rds", pc_key(k_orig), tryCatch(pc_drivers(origins), error = function(e) {
     message("drivers skipped: ", conditionMessage(e)); NULL
@@ -168,8 +170,12 @@ pc_run <- function(area, dir, pbf, gtfs, departure, total_jobs, osm_pbf = pbf, c
   if (cov$quality != "good") {
     warning(sprintf(paste0("input data look %s: %.0f%% of residents live within 1 km of a stop with service on the routing day ",
                            "(typically 85-100%% when the city's own buses and trams are in the timetables) and the car reaches %.0f%%. ",
-                           "Many 'no PT' results may reflect missing timetables rather than missing service; %s."),
-                    cov$quality, cov$pt_coverage_pct, cov$car_coverage_pct, pc_gtfs_hint(attr(area, "country_code"))),
+                           "Many 'no PT' results may reflect missing timetables rather than missing service%s; %s."),
+                    cov$quality, cov$pt_coverage_pct, cov$car_coverage_pct,
+                    if (isTRUE(cov$no_timetable_pct > 0))
+                      sprintf(" (for %.0f%% of residents the only stops within 600 m are mapped in OpenStreetMap but served by no timetable; such cells are shown as 'No timetable data')",
+                              cov$no_timetable_pct) else "",
+                    pc_gtfs_hint(attr(area, "country_code"))),
             call. = FALSE)
   }
   res <- list(area = area, departure = departure, grid = grid, cells = cells, od = od, stops = stops, origins = origins,

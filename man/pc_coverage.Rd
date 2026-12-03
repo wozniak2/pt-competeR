@@ -27,6 +27,9 @@ this is typically 85-100\%; far lower values mean local feeds are missing
 not the service.
 \item \code{car_coverage_pct}: residents the car reaches within the car limit.
 \item \code{pt_reached_pct}: residents with at least one PT itinerary to the city.
+\item \code{no_timetable_pct}: residents whose only stop within 600 m is mapped in
+OpenStreetMap but served by no timetable (NA without \code{\link[=pc_osm_stops]{pc_osm_stops()}};
+see \code{\link[=pc_typology]{pc_typology()}}).
 }
 }
 \details{

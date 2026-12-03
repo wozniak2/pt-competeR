@@ -12,7 +12,9 @@ pc_typology(
   k = 8,
   alpha = 0.05,
   dist_breaks = c(300, 600, 1000),
-  freq_quantiles = c(0.25, 0.75)
+  freq_quantiles = c(0.25, 0.75),
+  osm_stops = NULL,
+  match_m = 200
 )
 }
 \arguments{
@@ -34,10 +36,15 @@ the region, as in the reference study.}
 
 \item{freq_quantiles}{Quantiles of stop departures separating low, medium
 and high frequency.}
+
+\item{osm_stops}{Optional output of \code{\link[=pc_osm_stops]{pc_osm_stops()}}; \code{\link[=pc_run]{pc_run()}} passes it.}
+
+\item{match_m}{An OSM stop with a timetable stop within this distance (m)
+counts as covered by the timetables.}
 }
 \value{
 \code{origins} with \code{dist_to_stop_m}, \code{daily_departures},
-\code{nearest_is_rail}, \code{access}, \code{frequency}, \code{lisa} and \code{priority} (NA
+\code{nearest_is_rail}, \code{dist_to_untimetabled_stop_m} (with \code{osm_stops}), \code{access}, \code{frequency}, \code{lisa} and \code{priority} (NA
 outside the typology); attributes \code{summary} (cells and residents per
 class), \code{moran} (global Moran's I test) and \code{pop_threshold}.
 }
@@ -56,7 +63,11 @@ frequency (or no PT itinerary at all);
 \item Medium priority: populated, stop 300-600 m, medium or high frequency;
 \item Unexplained car dominance: populated, stop within 300 m, medium or high
 frequency;
-\item Low priority: below the population threshold.
+\item Low priority: below the population threshold;
+\item No timetable data: would be "no nearby stop", but a stop mapped in
+OpenStreetMap lies within 600 m and no timetable stop is near it, so
+service probably exists and is missing from the GTFS data (only with
+\code{osm_stops}). These cells are not counted as high priority.
 }
 }
 \examples{

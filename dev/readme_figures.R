@@ -7,7 +7,9 @@ cities <- commandArgs(TRUE); if (!length(cities)) cities <- c("Poznan", "Leipzig
 res <- list()
 for (city in cities) {
   t0 <- Sys.time()
-  res[[city]] <- suppressMessages(pc_run_city(city, dir = file.path(runs, paste0("auto_", city)), cache_dir = cache, memory = NULL))
+  # Poznan factors for every city, so that the README tables match the validation and the 20-city batch
+  res[[city]] <- suppressMessages(pc_run_city(city, dir = file.path(runs, paste0("auto_", city)), cache_dir = cache, memory = NULL,
+                                              congestion = pc_congestion_poznan()))
   cat(sprintf("%s: %.1f s\n", city, as.numeric(difftime(Sys.time(), t0, units = "secs"))))
 }
 print(res[[1]])

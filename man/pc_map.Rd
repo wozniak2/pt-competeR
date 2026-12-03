@@ -40,7 +40,8 @@ pc_map(
 A ggplot object.
 }
 \description{
-Residential cells in the four priority classes on the commuting region,
+Residential cells in the four priority classes on the commuting region
+(and, in grey, cells with no timetable data; see \code{\link[=pc_typology]{pc_typology()}}),
 with the core city in grey, the main transport network (motorways and
 trunk roads, primary roads, railways) underneath, a scale bar and (by
 default) a subtitle with the number of residents in high-priority areas.

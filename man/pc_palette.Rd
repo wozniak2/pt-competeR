@@ -13,7 +13,9 @@ A named character vector of hex colours.
 Validated for colour-vision deficiencies on light backgrounds with all four
 classes on screen together (every pair: CVD Delta E at least 9.2, normal
 vision at least 17.3, OKLab x 100). The two high-priority classes share the warm family;
-"unexplained car dominance", a different kind of problem, is violet.
+"unexplained car dominance", a different kind of problem, is violet. Cells with
+no timetable data (a stop mapped in OpenStreetMap that no timetable serves)
+are neutral grey: missing data, not a result.
 }
 \examples{
 pc_palette()
