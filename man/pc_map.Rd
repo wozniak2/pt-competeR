@@ -6,17 +6,23 @@
 \usage{
 pc_map(
   origins,
-  area,
+  area = NULL,
+  network = NULL,
   title = NULL,
   subtitle = NULL,
   cell = NULL,
-  legend = "bottom"
+  legend = "bottom",
+  caption = TRUE
 )
 }
 \arguments{
-\item{origins}{Output of \code{\link[=pc_typology]{pc_typology()}} (or \code{res$origins}).}
+\item{origins}{Output of \code{\link[=pc_typology]{pc_typology()}} (or \code{res$origins}), or a whole
+\code{\link[=pc_run]{pc_run()}} result, which supplies \code{area} and \code{network} as well.}
 
 \item{area}{A \code{\link[=pc_area]{pc_area()}} object (or \code{res$area}).}
+
+\item{network}{Optional background network from \code{\link[=pc_osm_network]{pc_osm_network()}}
+(\code{res$network}); \code{NULL} for none.}
 
 \item{title}{Optional title.}
 
@@ -26,14 +32,20 @@ pc_map(
 (200, or more where \code{\link[=pc_cells]{pc_cells()}} merged them).}
 
 \item{legend}{\code{"bottom"}, \code{"right"} or \code{"none"}.}
+
+\item{caption}{Show the caption explaining the background network (set
+\code{FALSE} when combining several maps and add it once).}
 }
 \value{
 A ggplot object.
 }
 \description{
 Residential cells in the four priority classes on the commuting region,
-with the core city in grey, a scale bar and (by default) a subtitle with
-the number of residents in high-priority areas. The view is zoomed to the
-region's main land area, so small offshore islands that belong to a
-municipality do not shrink the map.
+with the core city in grey, the main transport network (motorways and
+trunk roads, primary roads, railways) underneath, a scale bar and (by
+default) a subtitle with the number of residents in high-priority areas.
+Cells are drawn at least about 1/300 of the map width across and with a
+darker outline, so that small classes stay visible on an overview map; the
+rarer classes are drawn on top. The view is zoomed to the region's main
+land area, so small offshore islands do not shrink the map.
 }

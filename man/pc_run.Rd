@@ -19,9 +19,11 @@ pc_run(
   route_args = list(),
   workplace_args = list(),
   drivers = TRUE,
+  gwr = TRUE,
   memory = "16G",
   cache_dir = file.path(dir, "inputs"),
-  units = NULL
+  units = NULL,
+  started = Sys.time()
 )
 }
 \arguments{
@@ -51,6 +53,9 @@ and points of interest, so not a roads-only file).}
 
 \item{drivers}{Fit \code{\link[=pc_drivers]{pc_drivers()}}.}
 
+\item{gwr}{Fit \code{\link[=pc_gwr]{pc_gwr()}} (needs the GWmodel package; skipped with a message
+when it is missing or the region has too few areas with PT).}
+
 \item{memory}{Java heap for r5r.}
 
 \item{cache_dir}{Folder for the inputs that do not depend on the run
@@ -62,11 +67,14 @@ Default: \code{dir/inputs}.}
 \item{units}{Optional sf polygons (e.g. municipalities) for
 \code{\link[=pc_unit_summary]{pc_unit_summary()}}. For European cities found by \code{\link[=pc_find_city]{pc_find_city()}} the
 Eurostat municipalities (\code{\link[=pc_lau]{pc_lau()}}) are used automatically.}
+
+\item{started}{Start time for the total run time printed at the end (set by
+\code{\link[=pc_run_city]{pc_run_city()}} to include the downloads).}
 }
 \value{
 A list with \code{area}, \code{departure}, \code{grid}, \code{cells}, \code{od} (pairs),
 \code{stops}, \code{origins} (typology and job accessibility), \code{destinations}
-(workplace view), \code{units} (municipality summary), \code{drivers}, \code{summary}
+(workplace view), \code{units} (municipality summary), \code{drivers}, \code{gwr}, \code{summary}
 (one-row city summary) and \code{timing}. The same results are written to
 \code{dir} as GeoPackages and CSV files.
 }
@@ -74,7 +82,7 @@ A list with \code{area}, \code{departure}, \code{grid}, \code{cells}, \code{od} 
 Chains \code{\link[=pc_ghs_download]{pc_ghs_download()}}, \code{\link[=pc_osm_layers]{pc_osm_layers()}}, \code{\link[=pc_grid]{pc_grid()}},
 \code{\link[=pc_population]{pc_population()}}, \code{\link[=pc_workplaces]{pc_workplaces()}}, \code{\link[=pc_cells]{pc_cells()}}, \code{\link[=pc_network]{pc_network()}},
 \code{\link[=pc_route]{pc_route()}}, \code{\link[=pc_congestion]{pc_congestion()}}, \code{\link[=pc_ratio]{pc_ratio()}}, \code{\link[=pc_origins]{pc_origins()}},
-\code{\link[=pc_stops]{pc_stops()}}, \code{\link[=pc_typology]{pc_typology()}} and (optionally) \code{\link[=pc_drivers]{pc_drivers()}}. Each step
+\code{\link[=pc_stops]{pc_stops()}}, \code{\link[=pc_typology]{pc_typology()}} and (optionally) \code{\link[=pc_drivers]{pc_drivers()}} and \code{\link[=pc_gwr]{pc_gwr()}}. Each step
 saves its result in \code{dir} and is skipped when the file exists, so a run can
 be resumed and single steps redone by deleting their file.
 }

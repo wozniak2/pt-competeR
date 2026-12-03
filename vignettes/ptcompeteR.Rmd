@@ -23,7 +23,8 @@ library(ptcompeteR)
 res <- pc_run_city("Leipzig", cache_dir = "cache")
 res                             # short summary of the run
 res$units                       # per municipality
-pc_map(res$origins, res$area, title = "Leipzig")
+pc_map(res)                     # priority map on the main roads and railways
+pc_map_gwr(res)                 # where more frequent service would help most (needs GWmodel)
 pc_plot_distance(res)           # PT/car ratio by trip length
 ```
 
@@ -116,6 +117,8 @@ pc_map(origins, area)
 drivers <- pc_drivers(origins)
 drivers$comparison
 drivers$impacts
+gw <- pc_gwr(origins)           # local effect of departure frequency (GWmodel)
+pc_map_gwr(gw, area)
 ```
 
 ## All at once

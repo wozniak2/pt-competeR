@@ -1,4 +1,4 @@
-# ptcompeteR 0.1.1
+# ptcompeteR 0.1.2
 
 First development release.
 
@@ -20,6 +20,21 @@ First development release.
 * Per municipality: `pc_lau()` and `pc_unit_summary()`.
 * Per city: `pc_city_summary()` and `pc_compare_cities()`.
 * Drivers of the ratio: OLS, spatial error and spatial Durbin models (`pc_drivers()`).
+* Where more frequent service helps most: geographically weighted regression of the ratio
+  (`pc_gwr()`, run by `pc_run()` when GWmodel is installed) and its map (`pc_map_gwr()`). Bandwidth by
+  AICc from 25 % of the origins upwards; reproduces the reference study's local coefficients on its data.
+
+## Study areas
+
+* Functional Urban Areas shared by several cities are cut to the chosen city's side: municipalities
+  drawn more strongly to another city (residents / distance squared) are left out
+  (`pc_find_city(shared_fua = "split")`, the default; `"whole"` keeps the published FUA).
+* Islands and exclaves more than 5 km from the rest of the city or region are dropped.
+* Cache keys include the size of the region and core, not only their extent.
+* Boundaries are cleaned of the near-duplicate vertices that unions leave, which made split regions
+  (Bytom, Sintra) invalid on the sphere.
+* Timetables: an outdated feed no longer hides a missing city network; national feeds are added when the
+  current feeds leave the core city nearly empty (this restored Leipzig's buses and trams).
 
 ## Figures and console
 
@@ -27,6 +42,8 @@ First development release.
   screen), a scale bar and a summary subtitle; `pc_plot_distance()` (PT/car ratio by trip length);
   `pc_plot_cities()` (cities compared on four indicators).
 * Run results print as a short summary.
+* The console reports each stage with its time, a progress bar with the time left for the PT routing,
+  and the total run time.
 
 ## Robustness
 
@@ -42,6 +59,9 @@ First development release.
 * GTFS: outdated feeds are dropped when current ones exist; the main feed is never dropped; feeds
   without a coverage box but named after the city are considered; feeds that need an API key are
   reported; dates written as `YYYY-MM-DD` are normalised.
+* More timetable sources: data.europa.eu (all EU/EFTA countries; datasets naming the city or its
+  municipalities), the Lithuanian national feed, and `pc_gtfs_hint()` / `extra_gtfs =` for feeds that
+  must be added by hand. A feed's extent is measured from its stops, so large feeds are clipped.
 * French cities: timetables from the national access point transport.data.gouv.fr
   (`pc_tdg_candidates()`), matched to the commuting area through INSEE codes; school networks left out.
 * Spatial models are skipped (OLS only) when a region has too few origins; a failing model never

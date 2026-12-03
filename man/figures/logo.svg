@@ -1,10 +1,134 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 278" width="240" height="278">
-  <polygon points="120,4 236,71 236,207 120,274 4,207 4,71" fill="#12474f" stroke="#e0a526" stroke-width="7"/>
-  <!-- car route: short and direct -->
-  <path d="M52,182 L188,96" stroke="#f3efe6" stroke-width="7" stroke-linecap="round" fill="none"/>
-  <!-- PT route: longer, with stops -->
-  <path d="M52,182 C60,120 100,150 120,118 S170,140 188,96" stroke="#e0a526" stroke-width="7" stroke-linecap="round" fill="none" stroke-dasharray="1 14"/>
-  <circle cx="52" cy="182" r="11" fill="#f3efe6"/>
-  <circle cx="188" cy="96" r="11" fill="#f3efe6"/>
-  <text x="120" y="232" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="30" font-weight="700" fill="#f3efe6">ptcompeteR</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 278" width="240" height="278" role="img" aria-label="ptcompeteR logo: a car and a bus face off, VS between them">
+  <title>ptcompeteR</title>
+  <style>
+    .car  { animation: car 1.8s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+    .bus  { animation: bus 1.8s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+    .vs   { animation: vs 0.9s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+    .rays { animation: spin 30s linear infinite; transform-origin: 120px 140px; }
+    .eyes { animation: blink 4.2s infinite; transform-box: fill-box; transform-origin: center; }
+    .eyes.b { animation-delay: 1.7s; }
+    .spark { animation: flick 0.7s steps(2, jump-none) infinite; }
+    .s2 { animation-delay: 0.23s; } .s3 { animation-delay: 0.46s; }
+    .seam { animation: glow 0.9s ease-in-out infinite; }
+    @keyframes car   { 0%, 100% { transform: translate(0, 0); } 25% { transform: translate(0, -3px); } 60% { transform: translate(6px, 0) rotate(3deg); } }
+    @keyframes bus   { 0%, 100% { transform: translate(0, -3px); } 35% { transform: translate(0, 0); } 70% { transform: translate(-6px, -1px) rotate(-3deg); } }
+    @keyframes vs    { 0%, 100% { transform: scale(1) rotate(-7deg); } 50% { transform: scale(1.12) rotate(-7deg); } }
+    @keyframes spin  { to { transform: rotate(360deg); } }
+    @keyframes blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+    @keyframes flick { 0%, 100% { opacity: 0.15; } 50% { opacity: 1; } }
+    @keyframes glow  { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) { .car, .bus, .vs, .rays, .eyes, .spark, .seam { animation: none; } }
+  </style>
+  <defs>
+    <clipPath id="hex"><polygon points="120,4 236,71 236,207 120,274 4,207 4,71"/></clipPath>
+    <linearGradient id="left" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2f74c9"/><stop offset="1" stop-color="#0d2a55"/>
+    </linearGradient>
+    <linearGradient id="right" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e2582a"/><stop offset="1" stop-color="#5a1608"/>
+    </linearGradient>
+    <linearGradient id="vsfill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff6b8"/><stop offset="0.35" stop-color="#ffc21a"/>
+      <stop offset="0.75" stop-color="#ff6a13"/><stop offset="1" stop-color="#d81f1f"/>
+    </linearGradient>
+    <linearGradient id="carbody" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7cb8f5"/><stop offset="1" stop-color="#2a78d6"/>
+    </linearGradient>
+    <linearGradient id="busbody" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffb07a"/><stop offset="1" stop-color="#eb6834"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e8f4ff"/><stop offset="1" stop-color="#9cc8f0"/>
+    </linearGradient>
+  </defs>
+
+  <!-- split screen: car side (blue) and bus side (red-orange), speed lines, zig-zag seam -->
+  <g clip-path="url(#hex)">
+    <polygon points="0,0 150,0 128,92 110,140 126,150 92,278 0,278" fill="url(#left)"/>
+    <polygon points="150,0 240,0 240,278 92,278 126,150 110,140 128,92" fill="url(#right)"/>
+    <g class="rays" stroke="#ffe08a" stroke-width="2.5" opacity="0.16">
+      <line x1="120" y1="140" x2="120" y2="-40"/><line x1="120" y1="140" x2="250" y2="10"/>
+      <line x1="120" y1="140" x2="300" y2="140"/><line x1="120" y1="140" x2="250" y2="270"/>
+      <line x1="120" y1="140" x2="120" y2="320"/><line x1="120" y1="140" x2="-10" y2="270"/>
+      <line x1="120" y1="140" x2="-60" y2="140"/><line x1="120" y1="140" x2="-10" y2="10"/>
+      <line x1="120" y1="140" x2="190" y2="-30"/><line x1="120" y1="140" x2="290" y2="70"/>
+      <line x1="120" y1="140" x2="290" y2="210"/><line x1="120" y1="140" x2="190" y2="310"/>
+      <line x1="120" y1="140" x2="50" y2="310"/><line x1="120" y1="140" x2="-50" y2="210"/>
+      <line x1="120" y1="140" x2="-50" y2="70"/><line x1="120" y1="140" x2="50" y2="-30"/>
+    </g>
+    <polyline class="seam" points="150,0 128,92 110,140 126,150 92,278" fill="none" stroke="#ffd34d" stroke-width="5" stroke-linejoin="miter"/>
+    <polyline points="150,0 128,92 110,140 126,150 92,278" fill="none" stroke="#fff6cf" stroke-width="1.5"/>
+    <!-- dark band for the name -->
+    <rect x="0" y="206" width="240" height="72" fill="#0c2f35" opacity="0.88"/>
+  </g>
+
+  <!-- THE CAR (front view, looking right at the bus) -->
+  <g class="car">
+    <g transform="translate(58 152)">
+      <ellipse cx="0" cy="34" rx="42" ry="4" fill="#000" opacity="0.35"/>
+      <rect x="-37" y="24" width="12" height="10" rx="3" fill="#1a1a1a"/><rect x="25" y="24" width="12" height="10" rx="3" fill="#1a1a1a"/>
+      <ellipse cx="-44" cy="-6" rx="6" ry="4" fill="url(#carbody)" stroke="#0b2347" stroke-width="2"/>
+      <ellipse cx="44" cy="-6" rx="6" ry="4" fill="url(#carbody)" stroke="#0b2347" stroke-width="2"/>
+      <path d="M-22,-36 L22,-36 Q27,-36 29,-31 L36,-10 L-36,-10 L-29,-31 Q-27,-36 -22,-36 Z" fill="url(#carbody)" stroke="#0b2347" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M-20,-31 L20,-31 L28,-12 L-28,-12 Z" fill="url(#glass)" stroke="#0b2347" stroke-width="1.6"/>
+      <path d="M-14,-29 L-8,-29 L-16,-14 L-22,-14 Z" fill="#fff" opacity="0.6"/>
+      <rect x="-42" y="-11" width="84" height="38" rx="10" fill="url(#carbody)" stroke="#0b2347" stroke-width="2.4"/>
+      <g class="eyes">
+        <ellipse cx="-24" cy="2" rx="10" ry="8" fill="#fffbe6" stroke="#0b2347" stroke-width="2"/>
+        <ellipse cx="24" cy="2" rx="10" ry="8" fill="#fffbe6" stroke="#0b2347" stroke-width="2"/>
+        <circle cx="-19" cy="3" r="4.2" fill="#10151f"/><circle cx="29" cy="3" r="4.2" fill="#10151f"/>
+        <circle cx="-17.5" cy="1.5" r="1.3" fill="#fff"/><circle cx="30.5" cy="1.5" r="1.3" fill="#fff"/>
+      </g>
+      <path d="M-36,-9 L-13,-3" stroke="#0b2347" stroke-width="4" stroke-linecap="round"/>
+      <path d="M36,-9 L13,-3" stroke="#0b2347" stroke-width="4" stroke-linecap="round"/>
+      <rect x="-15" y="11" width="30" height="10" rx="3" fill="#10151f"/>
+      <path d="M-11,11 V21 M-5,11 V21 M1,11 V21 M7,11 V21 M11,11 V21" stroke="#e8eef5" stroke-width="2"/>
+      <rect x="-46" y="22" width="92" height="7" rx="3.5" fill="#c9d1da" stroke="#0b2347" stroke-width="1.8"/>
+    </g>
+  </g>
+
+  <!-- THE BUS (front view, looking left at the car) -->
+  <g class="bus">
+    <g transform="translate(183 138)">
+      <ellipse cx="0" cy="49" rx="40" ry="4" fill="#000" opacity="0.35"/>
+      <rect x="-30" y="40" width="11" height="9" rx="2.5" fill="#1a1a1a"/><rect x="19" y="40" width="11" height="9" rx="2.5" fill="#1a1a1a"/>
+      <rect x="-33" y="-50" width="66" height="94" rx="9" fill="url(#busbody)" stroke="#4a1a06" stroke-width="2.4"/>
+      <rect x="-26" y="-45" width="52" height="12" rx="2" fill="#1d0b04"/>
+      <text x="0" y="-35.5" text-anchor="middle" font-family="'Courier New', monospace" font-size="11" font-weight="700" fill="#ffc21a" letter-spacing="2">PT</text>
+      <rect x="-28" y="-29" width="56" height="34" rx="4" fill="url(#glass)" stroke="#4a1a06" stroke-width="1.8"/>
+      <line x1="0" y1="-29" x2="0" y2="5" stroke="#4a1a06" stroke-width="1.8"/>
+      <path d="M-24,-24 L-15,-24 L-24,-6 Z" fill="#fff" opacity="0.6"/>
+      <path d="M-20,3 L-6,-12 M20,3 L6,-12" stroke="#4a1a06" stroke-width="1.8" stroke-linecap="round"/>
+      <g class="eyes b">
+        <ellipse cx="-17" cy="17" rx="9" ry="7.5" fill="#fffbe6" stroke="#4a1a06" stroke-width="2"/>
+        <ellipse cx="17" cy="17" rx="9" ry="7.5" fill="#fffbe6" stroke="#4a1a06" stroke-width="2"/>
+        <circle cx="-21" cy="18" r="4" fill="#10151f"/><circle cx="13" cy="18" r="4" fill="#10151f"/>
+        <circle cx="-22.4" cy="16.6" r="1.2" fill="#fff"/><circle cx="11.6" cy="16.6" r="1.2" fill="#fff"/>
+      </g>
+      <path d="M-29,7 L-9,12" stroke="#4a1a06" stroke-width="4" stroke-linecap="round"/>
+      <path d="M29,7 L9,12" stroke="#4a1a06" stroke-width="4" stroke-linecap="round"/>
+      <rect x="-13" y="26" width="26" height="9" rx="2.5" fill="#1d0b04"/>
+      <path d="M-9,26 V35 M-4,26 V35 M1,26 V35 M6,26 V35 M10,26 V35" stroke="#f3e6dc" stroke-width="2"/>
+      <rect x="-36" y="38" width="72" height="7" rx="3.5" fill="#d8ccc4" stroke="#4a1a06" stroke-width="1.8"/>
+    </g>
+  </g>
+
+  <!-- sparks -->
+  <g fill="#fff6b8">
+    <polygon class="spark" points="130,46 134,58 146,60 134,64 130,76 126,64 114,60 126,58"/>
+    <polygon class="spark s2" points="150,176 152,182 158,183 152,185 150,191 148,185 142,183 148,182"/>
+    <polygon class="spark s3" points="92,76 94,82 100,83 94,85 92,91 90,85 84,83 90,82"/>
+  </g>
+
+  <!-- VS -->
+  <g class="vs">
+    <text x="119" y="128" text-anchor="middle" font-family="Impact, 'Arial Black', 'Helvetica Neue', Arial, sans-serif"
+          font-size="52" font-weight="900" font-style="italic" letter-spacing="-2"
+          fill="url(#vsfill)" stroke="#2a0d05" stroke-width="5" stroke-linejoin="round" paint-order="stroke">VS</text>
+  </g>
+
+  <!-- frame and name -->
+  <polygon points="120,4 236,71 236,207 120,274 4,207 4,71" fill="none" stroke="#e0a526" stroke-width="7" stroke-linejoin="round"/>
+  <text x="120" y="226" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif"
+        font-size="22" font-weight="700" fill="#f3efe6" letter-spacing="0.3">ptcompeteR</text>
 </svg>

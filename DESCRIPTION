@@ -1,6 +1,6 @@
 Package: ptcompeteR
 Title: Car and Public Transport Route Competitiveness for Any City
-Version: 0.1.1
+Version: 0.1.2
 Authors@R:
     person("Marcin", "Wozniak", email = "wozniac@gmail.com", role = c("aut", "cre"))
 Description: Diagnoses where public transport (PT) cannot compete with the car
@@ -36,6 +36,7 @@ Imports:
     zip
 Suggests:
     ggplot2,
+    GWmodel,
     knitr,
     rmarkdown,
     spatialreg,

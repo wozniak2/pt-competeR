@@ -13,6 +13,6 @@ bibentry(
   title = "ptcompeteR: Car and Public Transport Route Competitiveness for Any City",
   author = person("Marcin", "Wozniak"),
   year = 2026,
-  note = "R package version 0.1.1",
+  note = "R package version 0.1.2",
   url = "https://github.com/wozniak2/pt-competeR"
 )

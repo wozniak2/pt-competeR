@@ -20,6 +20,9 @@ pc_area <- function(core, region, crs = NULL, centre = NULL) {
   g_core <- sf::st_union(sf::st_make_valid(sf::st_transform(sf::st_geometry(core), crs)))
   g_reg <- sf::st_union(sf::st_make_valid(sf::st_transform(sf::st_geometry(region), crs)))
   g_reg <- sf::st_union(g_reg, g_core)
+  # unions leave near-duplicate vertices that are invalid on the sphere (s2) once back in degrees
+  g_core <- pc_drop_close_vertices(g_core)
+  g_reg <- pc_drop_close_vertices(g_reg)
   if (is.null(centre)) {
     centre <- sf::st_centroid(g_core)
   } else if (is.numeric(centre)) {
@@ -68,7 +71,9 @@ pc_download <- function(url, dest, timeout = 3600) {
 # short key identifying input files (name, size, modification time) and/or an area
 pc_key <- function(...) {
   parts <- lapply(list(...), function(x) {
-    if (inherits(x, "pc_area")) return(paste(round(pc_bbox_ll(x), 5), collapse = ","))
+    if (inherits(x, "pc_area")) return(paste(c(round(pc_bbox_ll(x), 5),   # extent and size of region and core
+                                               round(as.numeric(sf::st_area(x$region)) / 1e4),
+                                               round(as.numeric(sf::st_area(x$core)) / 1e4)), collapse = ","))
     if (is.character(x) && length(x) && all(file.exists(x))) {
       fi <- file.info(x)
       return(paste(basename(x), fi$size, as.numeric(fi$mtime), collapse = ";"))

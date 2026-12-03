@@ -30,6 +30,40 @@ pc_osm_layers <- function(pbf, area, dir) {
   out
 }
 
+#' Main transport network for map backgrounds
+#'
+#' Motorways, trunk and primary roads and railway lines (without sidings and
+#' yards) from an OSM extract, clipped to the region and simplified, for use
+#' as a background in [pc_map()]. Cached in `dir`.
+#'
+#' @param pbf Path to an `.osm.pbf` file covering the region.
+#' @param area A [pc_area()] object.
+#' @param dir Output folder.
+#' @param tolerance Simplification tolerance in metres.
+#' @return sf lines (area CRS) with a column `type`: `"motorway"` (motorways
+#'   and trunk roads), `"primary"` or `"rail"`.
+#' @export
+pc_osm_network <- function(pbf, area, dir, tolerance = 25) {
+  dir.create(dir, showWarnings = FALSE, recursive = TRUE)
+  f <- file.path(dir, sprintf("osm_network_%s.rds", pc_key(pbf, area)))
+  if (file.exists(f)) return(readRDS(f))
+  g <- tempfile(fileext = ".gpkg"); on.exit(unlink(g))
+  where <- paste0("highway IN ('motorway','trunk','primary') OR ",
+                  "(railway = 'rail' AND (other_tags IS NULL OR other_tags NOT LIKE '%\"service\"=>%'))")
+  sf::gdal_utils("vectortranslate", pbf, g, quiet = TRUE,
+                 options = c("-spat", as.character(pc_bbox_ll(area, buffer = 2000)), "-where", where, "-nln", "lines", "lines"))
+  x <- sf::st_read(g, quiet = TRUE)
+  type <- ifelse(!is.na(x$railway) & x$railway == "rail", "rail",
+                 ifelse(x$highway %in% c("motorway", "trunk"), "motorway", "primary"))
+  x <- sf::st_sf(type = type, geometry = sf::st_geometry(x))
+  x <- sf::st_transform(x, area$crs)
+  x <- suppressWarnings(sf::st_intersection(x, area$region))
+  x <- sf::st_simplify(x, dTolerance = tolerance)
+  x <- x[!sf::st_is_empty(x), ]
+  saveRDS(x, f)
+  x
+}
+
 # value of one key from GDAL's OSM hstore column `other_tags`
 pc_tag <- function(tags, key) {
   tags[is.na(tags)] <- ""

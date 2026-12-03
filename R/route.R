@@ -19,7 +19,7 @@ pc_network <- function(dir, pbf, gtfs, memory = "16G", overwrite = FALSE) {
     to <- file.path(dir, basename(f))
     if (!file.exists(to)) file.copy(f, to)
   }
-  r5r::build_network(dir, overwrite = overwrite)
+  suppressMessages(r5r::build_network(dir, overwrite = overwrite))
 }
 
 #' Route all origin-destination pairs by car and by public transport
@@ -87,15 +87,21 @@ pc_route <- function(network, cells, departure, max_walk_time = 15, max_trip_dur
       data.table::setnames(car_all, c("from_id", "to_id"), c("to_id", "from_id"))
       car_all[, `:=`(from_id = as.integer(from_id), to_id = as.integer(to_id))]
       if (!is.null(fc)) saveRDS(car_all, fc)
-      message(sprintf("car (reverse, %d searches): %.1f min", nrow(D), as.numeric(difftime(Sys.time(), t1, units = "mins"))))
+      cli::cli_alert_info("car times: {nrow(D)} searches from the workplace blocks, {pc_elapsed(t1)}")
     }
     data.table::setkeyv(car_all, "from_id")
   }
   res <- vector("list", length(idx))
+  todo <- if (is.null(out_dir)) length(idx) else sum(!file.exists(file.path(out_dir, sprintf("od_%04d.rds", seq_along(idx)))))
+  # a progress bar with a time estimate in interactive sessions, one line per chunk otherwise (logs)
+  bar <- interactive() && todo > 0
+  if (bar) cli::cli_progress_bar("PT trips", total = length(idx), clear = TRUE,
+                                format = "PT trips {cli::pb_bar} {cli::pb_current}/{cli::pb_total} chunks | {cli::pb_eta_str}")
+  done <- 0L
   t0 <- Sys.time()
   for (i in seq_along(idx)) {
     f <- if (!is.null(out_dir)) file.path(out_dir, sprintf("od_%04d.rds", i)) else NULL
-    if (!is.null(f) && file.exists(f)) { res[[i]] <- data.table::as.data.table(readRDS(f)); next }
+    if (!is.null(f) && file.exists(f)) { res[[i]] <- data.table::as.data.table(readRDS(f)); if (bar) cli::cli_progress_update(); next }
     o <- O[idx[[i]], ]
     if (car_direction == "reverse") {
       car <- car_all[list(as.integer(o$id)), nomatch = NULL]
@@ -123,9 +129,12 @@ pc_route <- function(network, cells, departure, max_walk_time = 15, max_trip_dur
     x <- merge(car, pt, by = c("from_id", "to_id"), all.x = TRUE)
     if (!is.null(f)) saveRDS(x, f)
     res[[i]] <- x
-    el <- as.numeric(difftime(Sys.time(), t0, units = "mins"))
-    message(sprintf("chunk %d/%d done, %.1f min elapsed, ~%.0f min left", i, length(idx), el,
-                    el / i * (length(idx) - i)))
+    done <- done + 1L
+    if (bar) cli::cli_progress_update() else {
+      el <- as.numeric(difftime(Sys.time(), t0, units = "mins"))
+      left <- el / done * (length(idx) - i)
+      cli::cli_alert_info("PT trips: chunk {i}/{length(idx)}, {round(el, 1)} min elapsed, about {round(left)} min left")
+    }
   }
   data.table::rbindlist(res, use.names = TRUE, fill = TRUE)
 }

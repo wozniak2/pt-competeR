@@ -12,6 +12,7 @@ pc_run_city(
   area = NULL,
   pbf = NULL,
   gtfs = NULL,
+  extra_gtfs = NULL,
   departure = NULL,
   total_jobs = NULL,
   time = "07:00:00",
@@ -28,6 +29,10 @@ pc_run_city(
 
 \item{area, pbf, gtfs, departure, total_jobs}{Optional overrides of the
 automatic inputs.}
+
+\item{extra_gtfs}{GTFS \code{.zip} files of your own, added to the feeds found
+automatically (for example the city operator's feed when the catalogues
+miss it; see \code{\link[=pc_gtfs_hint]{pc_gtfs_hint()}}). Use \code{gtfs} instead to replace them.}
 
 \item{time}{Departure time of day.}
 

@@ -9,7 +9,8 @@ pc_find_city(
   country = NULL,
   cache_dir = "ptcompeteR_cache",
   source = c("auto", "eurostat", "ghsl"),
-  fallback_buffer_km = 20
+  fallback_buffer_km = 20,
+  shared_fua = c("split", "whole")
 )
 }
 \arguments{
@@ -22,10 +23,17 @@ pc_find_city(
 \item{source}{\code{"auto"} (Eurostat, then GHSL), \code{"eurostat"} or \code{"ghsl"}.}
 
 \item{fallback_buffer_km}{Buffer around the core when no FUA is found.}
+
+\item{shared_fua}{For an FUA shared by several Urban Audit cities:
+\code{"split"} (default) leaves out the other cities and the municipalities
+that are pulled more strongly to one of them (city residents / distance
+squared) than to the chosen city. Cities bordering the chosen one count
+as part of it, so continuous conurbations keep their whole FUA.
+\code{"whole"} keeps the FUA as published.}
 }
 \value{
-A \code{\link[=pc_area]{pc_area()}} object with attributes \code{fua} (source, name, area),
-\code{country_code} (ISO 3166-1 alpha-2) and \code{name}.
+A \code{\link[=pc_area]{pc_area()}} object with attributes \code{fua} (source, name, area,
+cities sharing the FUA), \code{country_code} (ISO 3166-1 alpha-2) and \code{name}.
 }
 \description{
 \strong{European cities} (EU, EFTA and candidate countries, about 700 cities):
@@ -41,6 +49,12 @@ study (overlap 0.87).
 from OpenStreetMap (Nominatim) and the region the GHSL Functional Urban
 Area that contains it (modelled, about 9,000 cities worldwide), or the core
 plus \code{fallback_buffer_km} if there is none.
+
+About 60 FUAs are shared by two or more Urban Audit cities (Groningen and
+Assen, Amsterdam and Almere, the Ruhr). By default the region is then cut
+to the chosen city's side (see \code{shared_fua}). Islands and other parts of
+the city or region more than 5 km from the rest (e.g. Capraia and Gorgona,
+which belong to Livorno) are dropped.
 
 For a boundary you trust more (an official metropolitan area), build the
 area yourself with \code{\link[=pc_area]{pc_area()}}.

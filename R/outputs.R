@@ -72,15 +72,7 @@ utils::globalVariables(c("residents_pt", "residents_car", "residents_comparable"
 #'   `AREA_KM2`.
 #' @export
 pc_lau <- function(area, cache_dir = "ptcompeteR_cache") {
-  dir <- file.path(cache_dir, "eurostat"); dir.create(dir, showWarnings = FALSE, recursive = TRUE)
-  f <- file.path(dir, "LAU_RG_01M_2021_4326.gpkg")
-  if (!file.exists(f) && !pc_download("https://gisco-services.ec.europa.eu/distribution/v2/lau/gpkg/LAU_RG_01M_2021_4326.gpkg", f)) {
-    stop("could not download the Eurostat municipal boundaries")
-  }
-  bb <- sf::st_as_text(sf::st_as_sfc(sf::st_bbox(sf::st_transform(area$region, 4326))))
-  u <- sf::st_read(f, wkt_filter = bb, quiet = TRUE)
-  u <- sf::st_transform(u, area$crs)
-  u <- sf::st_make_valid(u)
+  u <- sf::st_make_valid(sf::st_transform(pc_lau_read(cache_dir, area$region), area$crs))
   inside <- lengths(sf::st_intersects(suppressWarnings(sf::st_point_on_surface(u)), area$region)) > 0
   u[inside, c("LAU_ID", "LAU_NAME", "POP_2021", "AREA_KM2")]
 }
