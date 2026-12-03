@@ -340,9 +340,13 @@ pc_geofabrik_cover <- function(reg) {
   z <- z[!is.na(z$pbf) & !is.na(z$pbf_file_size), ]
   old <- suppressMessages(sf::sf_use_s2(FALSE)); on.exit(suppressMessages(sf::sf_use_s2(old)))
   suppressWarnings(suppressMessages({
-    r <- sf::st_union(sf::st_geometry(reg))
-    ar <- as.numeric(sf::st_area(r))
+    r <- sf::st_union(sf::st_transform(sf::st_geometry(reg), 4326))
     hit <- z[lengths(sf::st_intersects(z, r)) > 0, ]
+    # areas in metres (planar areas in degrees would need lwgeom)
+    crs <- pc_utm_crs(r)
+    r <- sf::st_transform(r, crs)
+    hit <- sf::st_make_valid(sf::st_transform(hit, crs))
+    ar <- as.numeric(sf::st_area(r))
     for (lv in sort(unique(hit$level), decreasing = TRUE)) {
       s <- hit[hit$level == lv, ]
       share <- as.numeric(sf::st_area(sf::st_intersection(sf::st_geometry(s), r))) / ar

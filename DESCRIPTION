@@ -39,6 +39,7 @@ Suggests:
     GWmodel,
     knitr,
     rmarkdown,
+    s2,
     spatialreg,
     testthat (>= 3.0.0)
 VignetteBuilder: knitr

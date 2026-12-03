@@ -140,6 +140,7 @@ test_that("offshore islands are dropped from a boundary", {
 })
 
 test_that("near-duplicate vertices left by unions are removed", {
+  skip_if_not_installed("s2")
   m <- rbind(c(500000, 5800000), c(501000, 5800000), c(501000, 5800000 + 1e-10), c(501000, 5801000),
              c(500000, 5801000), c(500000, 5800000))
   g <- sf::st_sfc(sf::st_polygon(list(m)), crs = 32633)
