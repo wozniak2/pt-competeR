@@ -170,7 +170,25 @@ stop and departures there:
 `res$drivers` gives one effect of departure frequency for the whole region. A geographically weighted
 regression (`pc_gwr()`, as in the reference study) lets it vary from place to place, and
 `pc_map_gwr(res)` maps where 10 more departures a day at the nearest stop would lower the PT/car ratio
-most:
+most. `pc_run_city()` fits the model automatically when GWmodel is installed:
+
+```r
+install.packages("GWmodel")                 # once, before pc_run_city()
+res <- pc_run_city("Poznan", cache_dir = "cache")
+
+pc_map_gwr(res)                             # the map below
+res$gwr$summary                             # residents and effect range per class
+res$gwr$origins                             # per cell: local coefficient, t, adjusted p, class
+
+ggplot2::ggsave("poznan_gwr.png", pc_map_gwr(res), width = 7, height = 7.8, dpi = 150)
+```
+
+If GWmodel was installed after the run, fit the model on the saved cells and pass the study area:
+
+```r
+gw <- pc_gwr(res$origins)
+pc_map_gwr(gw, res$area, network = res$network)
+```
 
 <p align="center"><img src="man/figures/README-gwr.png" width="560"
 alt="Map of where more frequent PT service would lower the PT/car ratio most in the Poznań area"></p>
