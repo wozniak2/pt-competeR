@@ -140,7 +140,7 @@ pc_run <- function(area, dir, pbf, gtfs, departure, total_jobs, osm_pbf = pbf, c
         pc_congestion_poznan()
       })
   }
-  k_orig <- pc_key(k_od, k_stops, "osm_stops", is.null(osm_stops), if (is.data.frame(congestion)) congestion[c("lower_km", "upper_km", "k")] else congestion)
+  k_orig <- pc_key(k_od, k_stops, pc_typology_version, is.null(osm_stops), if (is.data.frame(congestion)) congestion[c("lower_km", "upper_km", "k")] else congestion)
   od <- pc_ratio(pc_congestion(od, cells, congestion))   # seconds; not stored
   stops <- step("stops", "stops.rds", k_stops, pc_stops(gtfs, as.Date(departure), area))
   origins <- step("typology", "origins.rds", k_orig, {

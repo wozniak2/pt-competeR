@@ -79,6 +79,11 @@ pc_download <- function(url, dest, timeout = 3600) {
 # every user route their cities again.
 pc_method_version <- "1"
 
+# Version of the steps after the routing (typology, models): change it when they change, so saved
+# results are reclassified (seconds) without routing again.
+# 2: cells with no timetable data set apart and left out of the clusters and models
+pc_typology_version <- "typology 2"
+
 # content fingerprint of input files: a re-downloaded but identical timetable keeps its key.
 # md5 for files up to 1 GB (remembered per path, size and time, so each file is read once per
 # session); size and modification time for larger files.

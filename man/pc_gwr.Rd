@@ -15,7 +15,8 @@ pc_gwr(
 )
 }
 \arguments{
-\item{origins}{Output of \code{\link[=pc_typology]{pc_typology()}} (projected CRS), or a \code{pc_result}.}
+\item{origins}{Output of \code{\link[=pc_typology]{pc_typology()}} (projected CRS), or a \code{pc_result}.
+Origins with no timetable data (\code{timetable_gap}) are left out.}
 
 \item{predictors}{Predictor columns.}
 

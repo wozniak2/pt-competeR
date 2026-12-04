@@ -44,7 +44,8 @@ counts as covered by the timetables.}
 }
 \value{
 \code{origins} with \code{dist_to_stop_m}, \code{daily_departures},
-\code{nearest_is_rail}, \code{dist_to_untimetabled_stop_m} (with \code{osm_stops}), \code{access}, \code{frequency}, \code{lisa} and \code{priority} (NA
+\code{nearest_is_rail}, \code{dist_to_untimetabled_stop_m} and \code{timetable_gap} (with
+\code{osm_stops}), \code{access}, \code{frequency}, \code{lisa} and \code{priority} (NA
 outside the typology); attributes \code{summary} (cells and residents per
 class), \code{moran} (global Moran's I test) and \code{pop_threshold}.
 }
@@ -64,10 +65,12 @@ frequency (or no PT itinerary at all);
 \item Unexplained car dominance: populated, stop within 300 m, medium or high
 frequency;
 \item Low priority: below the population threshold;
-\item No timetable data: would be "no nearby stop", but a stop mapped in
-OpenStreetMap lies within 600 m and no timetable stop is near it, so
-service probably exists and is missing from the GTFS data (only with
-\code{osm_stops}). These cells are not counted as high priority.
+\item No timetable data: the nearest timetable stop is 600 m or more away, but a
+stop mapped in OpenStreetMap lies within 600 m and no timetable stop is
+near it, so service probably exists and is missing from the GTFS data
+(only with \code{osm_stops}). Their ratios reflect the missing data, so these
+cells are left out of the local Moran's I, \code{\link[=pc_drivers]{pc_drivers()}} and \code{\link[=pc_gwr]{pc_gwr()}},
+and they are not counted as high priority, whatever their population.
 }
 }
 \examples{

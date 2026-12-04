@@ -15,10 +15,16 @@ test_that("stops mapped in OSM but served by no timetable mark cells as missing 
   osm <- sf::st_sf(type = c("bus", "bus"), geometry = c(gap, known))
   o <- suppressWarnings(pc_typology(o0, st, osm_stops = osm))
   expect_equal(as.character(o$priority[far[1]]), "No timetable data")
-  changed <- which(as.character(o$priority) != as.character(base$priority))
-  expect_true(all(o$priority[changed] == "No timetable data"))
-  expect_true(all(base$priority[changed] == "High priority - no nearby stop"))
-  expect_true(all(o$dist_to_untimetabled_stop_m[changed] < 600))
+  # every cell in the gap is set apart, and only those
+  expect_identical(o$timetable_gap, o$dist_to_stop_m >= 600 & o$dist_to_untimetabled_stop_m < 600)
+  expect_true(all(o$priority[o$timetable_gap] == "No timetable data"))
+  expect_true(all(o$lisa[o$timetable_gap] == "No timetable data"))
+  expect_false(any(o$priority[!o$timetable_gap] %in% "No timetable data"))
+  expect_false(any(base$timetable_gap))
+  # and left out of the models
+  expect_message(use <- pc_model_rows(o), "no timetable data left out")
+  expect_identical(use, !o$no_pt & !o$timetable_gap)
+  expect_identical(suppressMessages(pc_model_rows(base)), !base$no_pt)
   # the timetabled stop changes nothing on its own
   o2 <- suppressWarnings(pc_typology(o0, st, osm_stops = osm[2, ]))
   expect_identical(as.character(o2$priority), as.character(base$priority))

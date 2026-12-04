@@ -102,6 +102,10 @@ pc_find_city_eurostat <- function(city, country, cache_dir, shared_fua = "split"
   }
   fuas <- get("URAU_RG_100K_2021_4326_FUA.gpkg")
   f <- fuas[fuas$URAU_CODE %in% hit$FUA_CODE, ]
+  # the city's FUA code is wrong in a few entries (Norway 2021: Stavanger -> FUA Trondheim, Bergen ->
+  # Stavanger, Trondheim -> Bergen), so check that the city lies in it and else take the FUA it lies in
+  f <- pc_fua_of_city(hit, f, fuas)
+  if (nrow(f)) hit$FUA_CODE <- f$URAU_CODE
   cc <- c(EL = "GR", UK = "GB")[hit$CNTR_CODE]; cc <- if (is.na(cc)) hit$CNTR_CODE else unname(cc)
   if (!nrow(f)) {
     message("no FUA for ", hit$URAU_NAME, "; region = city + 20 km")
@@ -112,6 +116,7 @@ pc_find_city_eurostat <- function(city, country, cache_dir, shared_fua = "split"
     km2 <- round(f$AREA_SQM)
     allc <- cities[cities$URAU_CATG == "C", ]
     others <- allc[which(allc$FUA_CODE == hit$FUA_CODE & allc$URAU_CODE != hit$URAU_CODE), ]
+    if (nrow(others)) others <- others[pc_in_fua(others, f), ]   # only cities that lie in the FUA
     if (nrow(others) && shared_fua == "split") {
       s <- pc_split_fua(hit, f, others, cache_dir)
       if (!is.null(s) && length(s$dropped)) {
@@ -139,6 +144,26 @@ pc_find_city_eurostat <- function(city, country, cache_dir, shared_fua = "split"
   attr(a, "name") <- hit$URAU_NAME
   attr(a, "urau_code") <- hit$URAU_CODE
   a
+}
+
+# The FUA listed for a city if the city lies in it, else the FUA that contains the city (zero rows
+# if none does). Planar test on a point inside the city: the boundaries are not always valid on the sphere.
+pc_fua_of_city <- function(hit, f, fuas) {
+  if (nrow(f) && pc_in_fua(hit, f)) return(f)
+  old <- suppressMessages(sf::sf_use_s2(FALSE)); on.exit(suppressMessages(sf::sf_use_s2(old)))
+  pt <- suppressMessages(suppressWarnings(sf::st_point_on_surface(sf::st_make_valid(sf::st_geometry(hit)))))
+  cand <- fuas[suppressMessages(lengths(sf::st_intersects(sf::st_make_valid(fuas), pt))) > 0, ]
+  if (!nrow(cand)) return(f)
+  message(sprintf("Eurostat lists %s for %s, but the city lies in %s; using %s", if (nrow(f)) f$URAU_NAME[1] else "no FUA",
+                  hit$URAU_NAME, cand$URAU_NAME[1], cand$URAU_NAME[1]))
+  cand[1, ]
+}
+
+# does each city (rows of `cities`) lie in the FUA `f`? (a point inside the city, planar test)
+pc_in_fua <- function(cities, f) {
+  old <- suppressMessages(sf::sf_use_s2(FALSE)); on.exit(suppressMessages(sf::sf_use_s2(old)))
+  pt <- suppressMessages(suppressWarnings(sf::st_point_on_surface(sf::st_make_valid(sf::st_geometry(cities)))))
+  suppressMessages(lengths(sf::st_intersects(pt, sf::st_make_valid(sf::st_union(sf::st_geometry(f)))))) > 0
 }
 
 # Split an FUA shared by several Urban Audit cities: keep the municipalities whose

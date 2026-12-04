@@ -7,7 +7,10 @@ a <- commandArgs(TRUE); city <- a[1]; country <- if (length(a) > 1) a[2] else NU
 runs <- Sys.getenv("PTC_RUNS"); if (!nzchar(runs)) stop("set PTC_RUNS")
 dir <- file.path(runs, paste0("auto_", gsub("[^A-Za-z0-9]+", "_", iconv(city, to = "ASCII//TRANSLIT"))))
 t0 <- Sys.time()
-res <- pc_run_city(city, country, dir = dir, cache_dir = file.path(runs, "cache"), memory = NULL)
+# Poznan car factors: comparable with the README tables and no TomTom requests (20 cities x 300 would exceed
+# the free daily quota); set PTC_TOMTOM=1 to measure each city with your key instead
+cong <- if (identical(Sys.getenv("PTC_TOMTOM"), "1")) "auto" else pc_congestion_poznan()
+res <- pc_run_city(city, country, dir = dir, cache_dir = file.path(runs, "cache"), memory = NULL, congestion = cong)
 cat(sprintf("\n=== %s: total %.1f min (including downloads)\n", city, as.numeric(difftime(Sys.time(), t0, units = "mins"))))
 cat("departure:", format(res$inputs$departure), "| jobs in core:", res$inputs$total_jobs, "\n")
 cat("GTFS:", basename(res$inputs$gtfs), "\nOSM:", basename(res$inputs$pbf), "\n")

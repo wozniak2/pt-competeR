@@ -74,10 +74,15 @@ First development release.
 
 ## Robustness
 
+* Commuting areas: a city must lie in the FUA Eurostat lists for it, else the FUA it lies in is used.
+  The 2021 file links Stavanger to Trondheim's FUA, Bergen to Stavanger's and Trondheim to Bergen's;
+  Stavanger's car reached only 3 % of residents because its region was around Trondheim.
 * Missing timetables are no longer counted as high priority: `pc_osm_stops()` reads the bus, tram and
-  rail stops mapped in OpenStreetMap, and a cell that would be "High priority - no nearby stop" while a
-  mapped stop no timetable serves lies within 600 m becomes "No timetable data" (grey on the map, its
-  own column in the city and municipal summaries, `no_timetable_pct` in `pc_coverage()`).
+  rail stops mapped in OpenStreetMap, and a cell with no timetable stop within 600 m but a mapped stop
+  that no timetable serves becomes "No timetable data" (`timetable_gap`; grey on the map, its own
+  column in the city and municipal summaries, `no_timetable_pct` in `pc_coverage()`). Their ratios
+  reflect the missing data, so these cells are left out of the local Moran's I, `pc_drivers()`,
+  `pc_gwr()` and the mean ratios.
 * Street maps: the smallest Geofabrik subregions are preferred over the country or region that contains
   them (Liverpool: Merseyside, Cheshire, Lancashire and Greater Manchester, 144 MB, instead of all of
   England, 1.5 GB); a single small extract is used without osmium; without osmium the run says how much

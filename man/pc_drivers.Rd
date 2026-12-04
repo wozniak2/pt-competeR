@@ -13,7 +13,9 @@ pc_drivers(
 )
 }
 \arguments{
-\item{origins}{Output of \code{\link[=pc_typology]{pc_typology()}} (needs the stop variables).}
+\item{origins}{Output of \code{\link[=pc_typology]{pc_typology()}} (needs the stop variables). Origins
+without a PT itinerary and those with no timetable data (\code{timetable_gap})
+are left out.}
 
 \item{predictors}{Predictor columns. Default: transfers, walking share,
 departures at the nearest stop, distance to the nearest stop, distances of

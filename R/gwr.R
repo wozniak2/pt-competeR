@@ -20,6 +20,7 @@
 #' ([GWmodel::gwr.t.adjust()]) are returned but not used for the map.
 #'
 #' @param origins Output of [pc_typology()] (projected CRS), or a `pc_result`.
+#'   Origins with no timetable data (`timetable_gap`) are left out.
 #' @param predictors Predictor columns.
 #' @param focus The predictor whose local effect is mapped.
 #' @param per Change in `focus` the benefit refers to (default: 10 more
@@ -45,7 +46,7 @@ pc_gwr <- function(origins, predictors = c("n_transfers", "walk_share", "daily_d
   if (inherits(origins, "pc_result")) origins <- origins$origins
   if (isTRUE(sf::st_is_longlat(origins))) stop("pc_gwr() needs projected coordinates (metres)")
   if (!focus %in% predictors) stop("`focus` must be one of the predictors")
-  o <- origins[!origins$no_pt, ]
+  o <- origins[pc_model_rows(origins), ]
   d <- as.data.frame(sf::st_drop_geometry(o))
   miss <- setdiff(c("ratio", predictors), names(d))
   if (length(miss)) stop("missing columns: ", paste(miss, collapse = ", "))

@@ -1,7 +1,7 @@
 # Side-by-side maps: published typology vs ptcompeteR (paper inputs) vs ptcompeteR (global inputs, defaults)
 # Run dev/compare_paper.R and dev/poznan_full.R B first. Usage: Rscript dev/compare_maps.R
 source("dev/poznan_inputs.R")
-lv <- c("High priority - no nearby stop", "High priority - infrequent service", "Medium priority", "Unexplained car dominance")
+lv <- names(pc_palette())   # the four classes and, for the run on open data, "No timetable data"
 cols <- pc_palette()
 norm <- function(x) gsub(" — | – ", " - ", as.character(x))
 sq <- function(o, lab) {
@@ -24,8 +24,8 @@ print(res_tab)
 p <- ggplot2::ggplot() +
   ggplot2::geom_sf(data = st_sf(geometry = area$region), fill = "#f2f1ee", colour = "#b9b7b0", linewidth = 0.3) +
   ggplot2::geom_sf(data = st_sf(geometry = area$core), fill = "#dddbd5", colour = "#6f6d67", linewidth = 0.35) +
-  ggplot2::geom_sf(data = d, ggplot2::aes(fill = priority), colour = NA) +
-  ggplot2::scale_fill_manual(values = cols, name = NULL, drop = FALSE) +
+  ggplot2::geom_sf(data = d[order(d$priority != lv[5]), ], ggplot2::aes(fill = priority), colour = NA) +
+  ggplot2::scale_fill_manual(values = cols, name = NULL, drop = TRUE) +
   ggplot2::facet_wrap(~panel, nrow = 1) +
   ggplot2::theme_void(base_size = 12) +
   ggplot2::theme(legend.position = "bottom", strip.text = ggplot2::element_text(face = "bold", size = 12, margin = ggplot2::margin(b = 6)))

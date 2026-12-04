@@ -65,12 +65,12 @@ Routing day "2026-12-08" · region 2280 km² · core 262 km²
 Median PT 69.5 min vs car 28.8 min · median ratio 2.41
 PT comparable to the car on 2.2% of pairs; 9% of residents in high-priority areas
 ✔ Input data good: 91.9% of residents within 1 km of a served stop, car reaches 100%
-High priority - no nearby stop: 7,467 residents in 193 cells
-High priority - infrequent service: 11,330 residents in 249 cells
-Medium priority: 3,042 residents in 67 cells
-Unexplained car dominance: 6,566 residents in 133 cells
-No timetable data: 9,110 residents in 202 cells
-More frequent service would lower the ratio most for 39,500 residents (local GWR, top quarter of effects)
+High priority - no nearby stop: 7,491 residents in 194 cells
+High priority - infrequent service: 11,257 residents in 247 cells
+Medium priority: 3,081 residents in 68 cells
+Unexplained car dominance: 6,639 residents in 134 cells
+No timetable data: 15,249 residents in 586 cells
+More frequent service would lower the ratio most for 40,700 residents (local GWR, top quarter of effects)
 pc_map(res) · pc_map_gwr(res) · res$units · res$drivers$impacts
 ```
 
@@ -124,7 +124,8 @@ with the number of residential cells:
 
 - **The first city in a country** also downloads its OpenStreetMap extract and timetables (100 MB to a
   few GB): add 5–15 minutes. Later cities in that country reuse them.
-- **Large metropolitan areas** are capped at 13,500 origin blocks; the Madrid area takes about 50 minutes.
+- **Large metropolitan areas** are capped at 15,000 origin cells (more are merged into larger blocks);
+  the Madrid area takes about 50 minutes.
 - **A repeat run** reuses the timetables and routing day of the previous run and reads every step from
   the cache; a changed setting recomputes only what depends on it. `refresh = TRUE` looks for current
   timetables and a new routing day.
@@ -167,7 +168,7 @@ alt="Four indicators of PT competitiveness compared across Poznań, Leipzig, Gro
 | Pairs with a severe deficit (> 2 × car) | 78 % | 71 % | 65 % | 68 % |
 | Residents with no PT route to the city | 19 % | 10 % | 20 % | 9 % |
 | Residents in high-priority areas | 9 % | 5 % | 14 % | 4 % |
-| Residents near stops with no timetable data | 4 % | 0.1 % | 0.2 % | 1 % |
+| Residents near stops with no timetable data | 7 % | 0.3 % | 0.3 % | 1 % |
 | Jobs within 60 min, PT as % of car | 25 % | 21 % | 21 % | 49 % |
 | Spatial clustering (Moran's I) | 0.69 | 0.74 | 0.83 | 0.66 |
 
@@ -228,7 +229,7 @@ stop and departures there:
 | <img src="man/figures/swatch-infreq.svg" width="14" alt="orange swatch"> | High priority – infrequent service | populated, stop nearby but few departures, or no PT route to the city |
 | <img src="man/figures/swatch-medium.svg" width="14" alt="green swatch"> | Medium priority | populated, stop 300–600 m away with adequate frequency |
 | <img src="man/figures/swatch-unexpl.svg" width="14" alt="violet swatch"> | Unexplained car dominance | populated, frequent stop within 300 m, yet PT still uncompetitive |
-| <img src="man/figures/swatch-notimetable.svg" width="14" alt="grey swatch"> | No timetable data | would be "no nearby stop", but a stop mapped in OpenStreetMap within 600 m is served by no timetable: missing data, not a result, and not counted as high priority |
+| <img src="man/figures/swatch-notimetable.svg" width="14" alt="grey swatch"> | No timetable data | no timetable stop within 600 m, but a stop mapped in OpenStreetMap that no timetable serves: missing data, not a result. These cells are not counted as high priority and are left out of the clusters and the models |
 
 ## Where more frequent service helps most
 
@@ -274,7 +275,13 @@ register, the national topographic database, the business register and detailed 
 | Median PT / car time | 70 / 28 min | 69 / 28 min | 69 / 28 min |
 | Pairs: comparable / moderate / severe deficit | 1.9 / 16.5 / 81.6 % | 2.0 / 16.1 / 81.9 % | 2.1 / 16.0 / 81.9 % |
 | Origin PT/car ratio, rank correlation with published | 0.94 | 0.90 | – |
-| Residents in *unexplained car dominance* | 12 % | 15 % | 12 % |
+| Residents in *unexplained car dominance* (share of the four classes) | 12 % | 23 % | 12 % |
+
+The automatic-inputs run uses open population and job data with the paper's timetables. It also checks
+those timetables against the stops mapped in OpenStreetMap: 22,400 residents live where the only
+nearby stops belong to operators missing from them (municipal and coach lines around Poznań). They are
+shown as *no timetable data* (grey) rather than as "no nearby stop", so that class shrinks and the
+others make up a larger share.
 
 <p align="center"><img src="man/figures/README-poznan-comparison.png" width="900"
 alt="Published typology for Poznań next to the package's typology from the paper's inputs and from automatic inputs"></p>
@@ -282,43 +289,45 @@ alt="Published typology for Poznań next to the package's typology from the pape
 Results are only as good as the open timetables behind them, so every run checks its inputs
 (`pc_coverage()`), labels them *good*, *partial* or *incomplete*, and says what to do when timetables
 look incomplete. On 20 randomly drawn cities of 150,000–500,000 residents, with no manual input,
-9 give *good* results and one *partial*; the limiting factor is open timetable data, not the method.
-The shares below were computed before cells with no timetable data were set apart, so in the
-*incomplete* cities part of the high-priority share reflects missing timetables.
+10 give *good* results and one *partial*; the limiting factor is open timetable data, not the method.
+Where a timetable is missing but OpenStreetMap maps the stops, those residents are counted under
+*no timetable data* instead of high priority.
 
 <details>
 <summary>The 20 cities</summary>
 
-| City | Country | Input data | Residents near a served stop | Car reaches | PT comparable (pairs) | Residents in high-priority areas |
-|---|---|---|---:|---:|---:|---:|
-| Lens | France | good | 99 % | 100 % | 0.3 % | 5 % |
-| Magdeburg | Germany | good | 99 % | 100 % | 4.9 % | 9 % |
-| Las Rozas de Madrid | Spain | good | 99 % | 100 % | 11.1 % | 13 % |
-| Arnhem | Netherlands | good | 98 % | 100 % | 1.9 % | 4 % |
-| Haarlemmermeer | Netherlands | good | 98 % | 100 % | 0.4 % | 12 % |
-| Sintra | Portugal | good | 99 % | 100 % | 1.1 % | 6 % |
-| Cork | Ireland | good | 92 % | 100 % | 0.4 % | 30 % |
-| Kaunas | Lithuania | good | 96 % | 98 % | 1.7 % | 24 % |
-| Oldenburg | Germany | good | 85 % | 100 % | 1.4 % | 27 % |
-| Reims | France | partial | 75 % | 100 % | 2.1 % | 44 % |
-| Stavanger | Norway | incomplete | 100 % | 3 % | 13.6 % | 2 % |
-| Santander | Spain | incomplete | 59 % | 100 % | 3.5 % | 52 % |
-| Iași | Romania | incomplete | 37 % | 100 % | 1.2 % | 56 % |
-| Bytom | Poland | incomplete | 29 % | 100 % | 9.4 % | 56 % |
-| Bari | Italy | incomplete | 26 % | 100 % | 1.6 % | 68 % |
-| Caserta | Italy | incomplete | 25 % | 100 % | 22.1 % | 64 % |
-| Plzeň | Czechia | incomplete | 25 % | 100 % | 0.2 % | 72 % |
-| Braga | Portugal | incomplete | 8 % | 100 % | 0.3 % | 89 % |
-| Linköping | Sweden | no usable timetables | – | – | – | – |
-| Debrecen | Hungary | no usable timetables | – | – | – | – |
+| City | Country | Input data | Residents near a served stop | Car reaches | PT comparable (pairs) | Residents in high-priority areas | No timetable data |
+|---|---|---|---:|---:|---:|---:|---:|
+| Las Rozas de Madrid | Spain | good | 99 % | 100 % | 11.1 % | 8 % | 9 % |
+| Lens | France | good | 99 % | 100 % | 0.3 % | 5 % | 1 % |
+| Sintra | Portugal | good | 99 % | 100 % | 1.1 % | 5 % | 1 % |
+| Magdeburg | Germany | good | 99 % | 100 % | 4.9 % | 9 % | 0.3 % |
+| Stavanger | Norway | good | 99 % | 100 % | 19.6 % | 11 % | 0.1 % |
+| Arnhem | Netherlands | good | 98 % | 100 % | 1.9 % | 4 % | 0.5 % |
+| Haarlemmermeer | Netherlands | good | 98 % | 100 % | 0.4 % | 12 % | 2 % |
+| Kaunas | Lithuania | good | 96 % | 98 % | 1.7 % | 22 % | 1 % |
+| Cork | Ireland | good | 93 % | 100 % | 0.4 % | 29 % | 1 % |
+| Oldenburg | Germany | good | 85 % | 100 % | 1.4 % | 13 % | 15 % |
+| Reims | France | partial | 75 % | 100 % | 2.1 % | 41 % | 4 % |
+| Santander | Spain | incomplete | 59 % | 100 % | 3.5 % | 11 % | 51 % |
+| Iași | Romania | incomplete | 37 % | 100 % | 1.2 % | 53 % | 5 % |
+| Bytom | Poland | incomplete | 29 % | 100 % | 9.4 % | 2 % | 85 % |
+| Bari | Italy | incomplete | 26 % | 100 % | 1.6 % | 13 % | 72 % |
+| Caserta | Italy | incomplete | 25 % | 100 % | 22.1 % | 53 % | 18 % |
+| Plzeň | Czechia | incomplete | 25 % | 100 % | 0.2 % | 26 % | 56 % |
+| Braga | Portugal | incomplete | 8 % | 100 % | 0.3 % | 40 % | 52 % |
+| Linköping | Sweden | no usable timetables | – | – | – | – | – |
+| Debrecen | Hungary | no usable timetables | – | – | – | – | – |
 
 - **Incomplete**: the regional buses around the city are missing (Plzeň, Braga, Bari, Iași), the city
-  network is in no open catalogue (Bytom, Caserta), or it needs an API key (Santander). Add the missing
-  feed with `pc_run_city(..., extra_gtfs = "feed.zip")`; `pc_gtfs_hint()` says where to look.
+  network is in no open catalogue (Bytom, Caserta), or it needs an API key (Santander). Most of the
+  missing service shows as *no timetable data*; where OpenStreetMap maps few of the stops as well
+  (Iași, Caserta), it still shows as high priority. Add the missing feed with
+  `pc_run_city(..., extra_gtfs = "feed.zip")`; `pc_gtfs_hint()` says where to look.
 - **Shared commuting areas**: Las Rozas de Madrid and Haarlemmermeer share their FUAs with Madrid and
   Amsterdam, so the municipalities nearer to those cities are left out; Las Rozas is analysed on its own.
-- **Stavanger**: the car reaches only 3 % of residents in a fjord region of tunnels and ferries; the run
-  is flagged rather than reported as a PT gap.
+- **Stavanger**: Eurostat's 2021 file links it to Trondheim's commuting area (and Bergen and Trondheim to
+  each other's); the package checks that a city lies in its FUA and uses the one it lies in.
 - **Linköping** and **Debrecen**: no open, current timetable in the catalogues.
 
 </details>

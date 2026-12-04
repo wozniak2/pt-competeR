@@ -42,7 +42,9 @@ compare_to_paper <- function(origins, od) {
   r <- c(pearson = cor(p$tt_ratio[m], origins$ratio[nn][m]), spearman = cor(p$tt_ratio[m], origins$ratio[nn][m], method = "spearman"))
   hh_paper <- p$from_id %in% paper$hh$id
   hh_pkg <- origins$lisa[nn] == "High-High"
-  cls <- attr(origins, "summary"); cls <- cls[cls$priority != "Low priority", ]
+  # shares of the paper's four classes (the paper has no "No timetable data" class; reported apart)
+  cls <- attr(origins, "summary"); gap <- cls[cls$priority == "No timetable data", ]
+  cls <- cls[!cls$priority %in% c("Low priority", "No timetable data"), ]
   cls$pct <- round(100 * cls$residents / sum(cls$residents), 1)
   pc <- paper$classes; pc$pct_paper <- round(100 * pc$residents / sum(pc$residents), 1)
   ps <- pc_pair_summary(od)
@@ -52,6 +54,7 @@ compare_to_paper <- function(origins, od) {
     hh = c(paper_hh_matched = sum(hh_paper & m), kept_as_hh_pct = round(100 * mean(hh_pkg[hh_paper & m]), 1),
            pkg_hh_that_are_paper_hh_pct = round(100 * mean(hh_paper[hh_pkg & m]), 1)),
     classes = merge(pc[, c("priority", "pct_paper")], cls[, c("priority", "cells", "residents", "pct")], by = "priority", all = TRUE),
+    no_timetable_data = c(cells = sum(gap$cells), residents = sum(gap$residents)),
     pairs = data.frame(class = ps$class, pct_pkg = round(ps$pct_of_pt_pairs, 2), pct_paper = c(paper$pairs, NA)),
     medians = c(pt_pkg = attr(ps, "median_pt_min"), pt_paper = paper$median_pt,
                 car_pkg = attr(ps, "median_car_min"), car_paper = paper$median_car),

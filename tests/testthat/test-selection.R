@@ -181,3 +181,19 @@ test_that("drivers and coverage run on the example data", {
   expect_true(all(c("comparison", "impacts") %in% names(d)))
   expect_true("daily_departures" %in% rownames(d$impacts) || "daily_departures" %in% d$impacts[[1]])
 })
+
+test_that("a city listed with the wrong commuting area gets the one it lies in", {
+  fuas <- sf::st_sf(URAU_CODE = c("X1F", "X2F"), URAU_NAME = c("FUA West", "FUA East"),
+                    geometry = ll(sq(0, 0, 20), sq(100, 0, 20)))
+  west <- sf::st_sf(URAU_NAME = "West", FUA_CODE = "X2F", geometry = ll(sq(0, 0, 3)))   # listed under East
+  east <- sf::st_sf(URAU_NAME = "East", FUA_CODE = "X2F", geometry = ll(sq(100, 0, 3)))
+  expect_message(f <- pc_fua_of_city(west, fuas[2, ], fuas), "lies in FUA West")
+  expect_equal(f$URAU_NAME, "FUA West")
+  expect_silent(f <- pc_fua_of_city(east, fuas[2, ], fuas))
+  expect_equal(f$URAU_NAME, "FUA East")
+  # a city in no FUA keeps what is listed
+  nowhere <- sf::st_sf(URAU_NAME = "Far", FUA_CODE = "X1F", geometry = ll(sq(300, 0, 3)))
+  expect_equal(pc_fua_of_city(nowhere, fuas[1, ], fuas)$URAU_NAME, "FUA West")
+  # only cities inside the FUA count as sharing it
+  expect_identical(pc_in_fua(rbind(west, east), fuas[2, ]), c(FALSE, TRUE))
+})

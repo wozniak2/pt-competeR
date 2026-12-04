@@ -20,7 +20,8 @@ show only the few cells on its edge. \code{\link[=pc_run]{pc_run()}} passes the 
 }
 \value{
 \code{units} with \code{origins}, \code{residents}, \code{mean_ratio}, \code{pct_no_pt},
-\code{pct_high_priority} and one \code{pct_} column per priority class.
+\code{pct_high_priority} and one \code{pct_} column per priority class; \code{NULL} when
+no unit outside the core has origin cells (a region that is the city alone).
 }
 \description{
 Aggregates the origins of \code{\link[=pc_typology]{pc_typology()}} to areal units: residents

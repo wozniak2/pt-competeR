@@ -102,7 +102,8 @@ pc_lau <- function(area, cache_dir = pc_cache_dir()) {
 #'   core are not origins (they live where the jobs are), so such a unit would
 #'   show only the few cells on its edge. [pc_run()] passes the core.
 #' @return `units` with `origins`, `residents`, `mean_ratio`, `pct_no_pt`,
-#'   `pct_high_priority` and one `pct_` column per priority class.
+#'   `pct_high_priority` and one `pct_` column per priority class; `NULL` when
+#'   no unit outside the core has origin cells (a region that is the city alone).
 #' @export
 #' @examples
 #' o <- pc_typology(pc_origins(livorno$od, livorno$cells, livorno$area), livorno$stops)
@@ -127,9 +128,13 @@ pc_unit_summary <- function(origins, units, name_col = "LAU_NAME", core = NULL) 
   o <- sf::st_drop_geometry(origins)
   o$unit <- vapply(j, function(v) if (length(v)) v[1] else NA_integer_, integer(1))
   o <- o[!is.na(o$unit), ]
+  if (!nrow(o)) {
+    message("no municipality outside the core city has origin cells: no municipal summary")
+    return(NULL)
+  }
   cls <- levels(origins$priority)
   agg <- do.call(rbind, lapply(split(o, o$unit), function(z) {
-    w <- z$pop; r <- !z$no_pt
+    w <- z$pop; r <- !z$no_pt & !pc_gap(z)
     pr <- as.character(z$priority)
     d <- data.frame(unit = z$unit[1], origins = nrow(z), residents = round(sum(w)),
                     mean_ratio = if (any(r)) sum(z$ratio[r] * w[r]) / sum(w[r]) else NA_real_,
@@ -216,7 +221,7 @@ pc_city_summary <- function(res, name = attr(res$area, "name", exact = TRUE)) {
   if (is.null(name)) name <- NA_character_
   od <- res$od; o <- res$origins; k <- res$cells$kept
   ps <- pc_pair_summary(od)
-  w <- o$pop; r <- !o$no_pt
+  w <- o$pop; r <- !o$no_pt & !pc_gap(o)
   pr <- as.character(o$priority)
   hp <- levels(o$priority)[1:2]
   acc <- if (!is.null(o$acc_ratio_60)) stats::weighted.mean(o$acc_ratio_60, w, na.rm = TRUE) else NA_real_

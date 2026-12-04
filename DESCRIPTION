@@ -4,13 +4,19 @@ Version: 0.1.2
 Authors@R:
     person("Marcin", "Wozniak", email = "wozniac@gmail.com", role = c("aut", "cre"))
 Description: Diagnoses where public transport (PT) cannot compete with the car
-    for commuting, following the 'Beyond Accessibility' framework. It builds
-    population and workplace surfaces from global open data (GHSL,
-    OpenStreetMap), routes every origin-destination pair by car and by PT
-    with 'r5r', computes PT/car travel-time ratios, finds clusters of
-    uncompetitive PT with local Moran's I, assigns origins to a five-class PT
-    investment priority typology, and models the drivers of the ratio with
-    spatial regression.
+    for commuting, following the 'Beyond Accessibility' framework. For a
+    European city it runs from the city name alone: it finds the city and its
+    commuting area (Eurostat), downloads the street network (OpenStreetMap),
+    timetables (GTFS catalogues) and population and employment data, and can
+    measure peak car times with a 'TomTom' key; elsewhere the same steps run on
+    the user's own boundary, street network and timetables. It builds
+    population and workplace surfaces from open data (GHSL, OpenStreetMap),
+    routes every home-work pair by car and by PT with 'r5r', computes PT/car
+    travel-time ratios, finds clusters of uncompetitive PT with local Moran's I,
+    sorts them into PT investment priority classes, sets apart places where
+    timetables are missing, models the drivers of the ratio with spatial
+    regression, and maps where more frequent service would help most with
+    geographically weighted regression.
 License: MIT + file LICENSE
 URL: https://github.com/wozniak2/pt-competeR
 BugReports: https://github.com/wozniak2/pt-competeR/issues

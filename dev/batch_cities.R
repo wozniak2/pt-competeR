@@ -29,6 +29,7 @@ for (i in seq_len(nrow(pick))) {
   city <- pick$URAU_NAME[i]; country <- pick$SHRT_ENGL[i]
   tag <- gsub("[^A-Za-z0-9]+", "_", iconv(city, "UTF-8", "ASCII//TRANSLIT"))
   log <- file.path(runs, paste0("log_batch_", tag, ".txt"))
+  unlink(file.path(runs, paste0("auto_", tag), "city_summary.csv"))   # a failed run must not report the last one
   t0 <- Sys.time()
   code <- system2(rscript, c("dev/auto_city.R", shQuote(city), shQuote(country)), stdout = log, stderr = log, timeout = 45 * 60)
   mins <- round(as.numeric(difftime(Sys.time(), t0, units = "mins")), 1)

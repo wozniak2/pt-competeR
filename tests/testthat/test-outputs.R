@@ -170,3 +170,10 @@ test_that("the example data run through typology and municipal summary", {
   expect_equal(sum(names(u) == "pct_high_priority"), 1)
   expect_false(any(grepl("[.](x|y)$", names(u))))
 })
+
+test_that("a region that is the city alone gives no municipal summary instead of an error", {
+  o <- suppressWarnings(pc_typology(pc_origins(livorno$od, livorno$cells, livorno$area), livorno$stops))
+  # every municipality lies in the "core" when the core is the whole region
+  expect_message(u <- pc_unit_summary(o, livorno$units, core = livorno$area$region), "no municipal summary")
+  expect_null(u)
+})
