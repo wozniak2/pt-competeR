@@ -18,3 +18,9 @@ cmp <- compare_to_paper(res$origins, res$od)
 print(cmp)
 if (!is.null(res$drivers)) { print(res$drivers$comparison); print(res$drivers$impacts) }
 saveRDS(cmp, file.path(dir, "comparison.rds"))
+# classified as the paper does, without the check against OpenStreetMap stops (the README table)
+o_paper <- suppressWarnings(pc_typology(pc_origins(res$od, res$cells, area),
+                                        res$stops, pop_reference = res$grid$pop[res$grid$pop >= 1 & !res$grid$in_core]))
+cmp_paper_method <- compare_to_paper(o_paper, res$od)
+print(cmp_paper_method$classes)
+saveRDS(cmp_paper_method, file.path(dir, "comparison_paper_method.rds"))

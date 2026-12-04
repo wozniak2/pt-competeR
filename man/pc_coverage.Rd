@@ -34,7 +34,9 @@ see \code{\link[=pc_typology]{pc_typology()}}).
 }
 \details{
 \code{quality} is \code{"good"} (PT coverage >= 80\% and car coverage >= 95\%),
-\code{"partial"} (>= 60\% and >= 80\%) or \code{"incomplete"}.
+\code{"partial"} (>= 60\% and >= 80\%) or \code{"incomplete"}. A city that would be
+\code{"good"} is \code{"partial"} when 10\% or more of its residents have no timetable
+data (\code{no_timetable_pct}).
 }
 \examples{
 o <- pc_typology(pc_origins(livorno$od, livorno$cells, livorno$area), livorno$stops)

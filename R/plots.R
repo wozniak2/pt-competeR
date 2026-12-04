@@ -295,7 +295,10 @@ print.pc_result <- function(x, ...) {
   cli::cli_rule(left = paste("ptcompeteR", if (!is.null(s$city) && !is.na(s$city)) paste("\u2014", s$city) else ""))
   cli::cli_text("Routing day {.val {s$date}} \u00b7 region {s$region_km2} km\u00b2 \u00b7 core {s$core_km2} km\u00b2")
   cli::cli_text("{format(s$origins, big.mark = ',')} residential cells \u00d7 {format(s$destinations, big.mark = ',')} workplace blocks ",
-                "= {format(s$pairs, big.mark = ',')} pairs ({s$pct_residents_kept}% of residents)")
+                "= {format(s$pairs, big.mark = ',')} pairs")
+  sc <- x$cells$kept$scope
+  cli::cli_text("Residential cells hold {s$pct_residents_kept}% of the residents ",
+                "{if (is.null(sc) || identical(sc, 'ring_to_core')) 'outside the core city' else 'of the region'}")
   cli::cli_text("Median PT {s$median_pt_min} min vs car {s$median_car_min} min \u00b7 median ratio {s$median_ratio}")
   cli::cli_text("PT comparable to the car on {.strong {s$pct_pairs_comparable}%} of pairs; ",
                 "{.strong {s$pct_residents_high_priority}%} of residents in high-priority areas")

@@ -14,9 +14,9 @@ transport (PT) and by car for every home–work pair in the metropolitan area, f
 competitive, and sorts those places by the likely cause: **no stop nearby**, **infrequent service**,
 or **car dominance that service levels do not explain**.
 
-One call, `pc_run_city("Leipzig")`, finds the city and its commuting area, downloads the street network, timetables, population
-and employment data, routes about three million home–work pairs by car and by PT, and returns maps,
-tables and models in a few minutes ([running time](#running-time)).
+One call, `pc_run_city("Leipzig")`, finds the city and its commuting area, downloads the street
+network, timetables, population and employment data, routes about three million home–work pairs by
+car and by PT, and returns maps, tables and models in a few minutes ([running time](#running-time)).
 
 > **The best results come from complete timetables and a TomTom key.** The automatic run uses the
 > timetables and traffic data it can find; where a city's feed is outdated or missing, or car peak
@@ -57,7 +57,8 @@ res
 ```
 ── ptcompeteR — Poznań ─────────────────────────────────────────────────────────
 Routing day "2026-12-08" · region 2280 km² · core 262 km²
-6,121 residential cells × 561 workplace blocks = 3,433,881 pairs (84.4% of residents)
+6,121 residential cells × 561 workplace blocks = 3,433,881 pairs
+Residential cells hold 84.4% of the residents outside the core city
 Median PT 69.5 min vs car 28.8 min · median ratio 2.41
 PT comparable to the car on 2.2% of pairs; 9% of residents in high-priority areas
 ✔ Input data good: 91.9% of residents within 1 km of a served stop, car reaches 100%
@@ -271,21 +272,23 @@ register, the national topographic database, the business register and detailed 
 | Median PT / car time | 70 / 28 min | 69 / 28 min | 69 / 28 min |
 | Pairs: comparable / moderate / severe deficit | 1.9 / 16.5 / 81.6 % | 2.0 / 16.1 / 81.9 % | 2.1 / 16.0 / 81.9 % |
 | Origin PT/car ratio, rank correlation with published | 0.94 | 0.90 | – |
-| Residents in *unexplained car dominance* (share of the four classes) | 12 % | 23 % | 12 % |
+| Residents in *unexplained car dominance* (share of the four classes) | 12 % | 15 % | 12 % |
 
-The automatic-inputs run uses open population and job data with the paper's timetables. It also checks
-those timetables against the stops mapped in OpenStreetMap: 22,400 residents live where the only
-nearby stops belong to operators missing from them (municipal and coach lines around Poznań). They are
-shown as *no timetable data* (grey) rather than as "no nearby stop", so that class shrinks and the
-others make up a larger share.
+The automatic-inputs run uses open population and job data with the paper's timetables; the table
+classifies it as the paper does. By default the package also checks the timetables against the stops
+mapped in OpenStreetMap: 22,400 residents live where the only nearby stops belong to operators missing
+from them (municipal and coach lines around Poznań), and the map on the right shows them as
+*no timetable data* (grey) rather than as "no nearby stop".
 
 <p align="center"><img src="man/figures/README-poznan-comparison.png" width="900"
 alt="Published typology for Poznań next to the package's typology from the paper's inputs and from automatic inputs"></p>
 
 Results are only as good as the open timetables behind them, so every run checks its inputs
 (`pc_coverage()`), labels them *good*, *partial* or *incomplete*, and says what to do when timetables
-look incomplete. On 20 randomly drawn cities of 150,000–500,000 residents, with no manual input,
-10 give *good* results and one *partial*; the limiting factor is open timetable data, not the method.
+look incomplete. *Good* means at least 80 % of residents live within 1 km of a served stop, the car
+reaches 95 %, and fewer than 10 % have no timetable data. On 20 randomly drawn cities of
+150,000–500,000 residents, with no manual input, nine give *good* results and two *partial*; the
+limiting factor is open timetable data, not the method.
 Where a timetable is missing but OpenStreetMap maps the stops, those residents are counted under
 *no timetable data* instead of high priority.
 
@@ -303,7 +306,7 @@ Where a timetable is missing but OpenStreetMap maps the stops, those residents a
 | Haarlemmermeer | Netherlands | good | 98 % | 100 % | 0.4 % | 12 % | 2 % |
 | Kaunas | Lithuania | good | 96 % | 98 % | 1.7 % | 22 % | 1 % |
 | Cork | Ireland | good | 93 % | 100 % | 0.4 % | 29 % | 1 % |
-| Oldenburg | Germany | good | 85 % | 100 % | 1.4 % | 13 % | 15 % |
+| Oldenburg | Germany | partial | 85 % | 100 % | 1.4 % | 13 % | 15 % |
 | Reims | France | partial | 75 % | 100 % | 2.1 % | 41 % | 4 % |
 | Santander | Spain | incomplete | 59 % | 100 % | 3.5 % | 11 % | 51 % |
 | Iași | Romania | incomplete | 37 % | 100 % | 1.2 % | 53 % | 5 % |

@@ -36,6 +36,13 @@ test_that("stops mapped in OSM but served by no timetable mark cells as missing 
   expect_gt(s$pct_residents_no_timetable_data, 0)
   expect_gt(pc_coverage(o, st, livorno$cells)$no_timetable_pct, 0)
   expect_true(is.na(pc_coverage(base, st, livorno$cells)$no_timetable_pct))
+  # input data that would be good are only partial when 10% or more of residents have no timetable data
+  full <- suppressWarnings(pc_typology(o0, livorno$stops, osm_stops = osm[2, ]))
+  expect_equal(pc_coverage(full, livorno$stops, livorno$cells)$quality, "good")
+  full$dist_to_stop_m <- 700; full$dist_to_untimetabled_stop_m <- 100
+  cv <- pc_coverage(full, livorno$stops, livorno$cells)
+  expect_gte(cv$no_timetable_pct, 10)
+  expect_equal(cv$quality, "partial")
   u <- pc_unit_summary(o, sf::st_sf(name = "all", geometry = sf::st_geometry(livorno$area$region)))
   expect_true("pct_no_timetable_data" %in% names(u))
   if (requireNamespace("ggplot2", quietly = TRUE)) {

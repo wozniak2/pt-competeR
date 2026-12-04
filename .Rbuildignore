@@ -9,7 +9,6 @@
 ^LICENSE\.md$
 ^CITATION\.cff$
 ^CODE_OF_CONDUCT\.md$
-^NEWS\.md$
 ^\.gitignore$
 ^\.gitattributes$
 ^data-raw$

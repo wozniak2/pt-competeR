@@ -166,7 +166,9 @@ pc_unit_summary <- function(origins, units, name_col = "LAU_NAME", core = NULL) 
 #'   see [pc_typology()]).
 #'
 #' `quality` is `"good"` (PT coverage >= 80% and car coverage >= 95%),
-#' `"partial"` (>= 60% and >= 80%) or `"incomplete"`.
+#' `"partial"` (>= 60% and >= 80%) or `"incomplete"`. A city that would be
+#' `"good"` is `"partial"` when 10% or more of its residents have no timetable
+#' data (`no_timetable_pct`).
 #'
 #' @param origins Output of [pc_typology()] (or [pc_origins()]).
 #' @param stops Output of [pc_stops()].
@@ -187,16 +189,19 @@ pc_coverage <- function(origins, stops, cells) {
   car_ok <- !as.integer(O$id) %in% attr(origins, "no_car")$from_id
   pt_ok <- as.integer(O$id) %in% origins$id[!origins$no_pt]
   pt_cov <- 100 * sum(w[near]) / tot; car_cov <- 100 * sum(w[car_ok]) / tot
-  q <- if (pt_cov >= 80 && car_cov >= 95) "good" else if (pt_cov >= 60 && car_cov >= 80) "partial" else "incomplete"
   # residents whose only stop within 600 m is one mapped in OSM that no timetable serves
   gap <- if (!is.null(origins$dist_to_untimetabled_stop_m)) {
     o <- sf::st_drop_geometry(origins)[, c("id", "dist_to_stop_m", "dist_to_untimetabled_stop_m")]
     i <- match(as.integer(O$id), o$id)
     !is.na(i) & o$dist_to_untimetabled_stop_m[i] < 600 & o$dist_to_stop_m[i] >= 600
   } else NULL
+  gap_pct <- if (is.null(gap)) NA_real_ else 100 * sum(w[gap]) / tot
+  q <- if (pt_cov >= 80 && car_cov >= 95) "good" else if (pt_cov >= 60 && car_cov >= 80) "partial" else "incomplete"
+  # a timetable missing for many residents is not good data, even where the other stops are served
+  if (q == "good" && isTRUE(gap_pct >= 10)) q <- "partial"
   data.frame(pt_coverage_pct = round(pt_cov, 1), car_coverage_pct = round(car_cov, 1),
              pt_reached_pct = round(100 * sum(w[pt_ok]) / tot, 1),
-             no_timetable_pct = if (is.null(gap)) NA_real_ else round(100 * sum(w[gap]) / tot, 1),
+             no_timetable_pct = round(gap_pct, 1),
              served_stops = nrow(served), quality = q)
 }
 

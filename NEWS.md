@@ -82,7 +82,8 @@ First development release.
   that no timetable serves becomes "No timetable data" (`timetable_gap`; grey on the map, its own
   column in the city and municipal summaries, `no_timetable_pct` in `pc_coverage()`). Their ratios
   reflect the missing data, so these cells are left out of the local Moran's I, `pc_drivers()`,
-  `pc_gwr()` and the mean ratios.
+  `pc_gwr()` and the mean ratios. Input data that would be *good* are labelled *partial* when 10 % or
+  more of the residents have no timetable data.
 * Street maps: the smallest Geofabrik subregions are preferred over the country or region that contains
   them (Liverpool: Merseyside, Cheshire, Lancashire and Greater Manchester, 144 MB, instead of all of
   England, 1.5 GB); a single small extract is used without osmium; without osmium the run says how much

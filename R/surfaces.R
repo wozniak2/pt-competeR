@@ -209,7 +209,7 @@ pc_cells <- function(grid, min_pop = 10, min_jobs = 50, scope = c("ring_to_core"
   kept <- data.frame(origins = nrow(O), destinations = nrow(D),
                      pop_kept_pct = 100 * sum(O$pop) / ring_pop,
                      jobs_kept_pct = 100 * sum(D$jobs) / sum(grid$jobs[grid$in_core]),
-                     pairs = as.numeric(nrow(O)) * nrow(D))
+                     pairs = as.numeric(nrow(O)) * nrow(D), scope = scope)
   message(sprintf("%d origins (%.1f%% of residents), %d destinations (%.1f%% of jobs), %.2f M pairs",
                   kept$origins, kept$pop_kept_pct, kept$destinations, kept$jobs_kept_pct, kept$pairs / 1e6))
   O <- to_sf(O); attr(O, "cell") <- cell * max(1L, origin_aggregate)
