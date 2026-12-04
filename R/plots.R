@@ -89,11 +89,12 @@ pc_map <- function(origins, area = NULL, network = NULL, title = NULL, subtitle 
   o <- o[order(match(as.character(o$priority), lv[c(5, 1, 2, 4, 3)])), ]   # missing data first, rare classes last, on top
   if (is.null(subtitle)) {
     wp <- origins$pop; hp <- !is.na(origins$priority) & origins$priority %in% lv[1:2]
-    subtitle <- sprintf("%s residents (%.0f%%) live in high-priority areas",
-                        format(round(sum(wp[hp]), -2), big.mark = ","), 100 * sum(wp[hp]) / sum(wp))
+    share <- function(w, what = "") sprintf("%s%s (%s)", format(round(sum(w), -2), big.mark = ","), what,
+                                 if (sum(w) > 0 && sum(w) < 0.005 * sum(wp)) "<1%" else sprintf("%.0f%%", 100 * sum(w) / sum(wp)))
+    subtitle <- paste(share(wp[hp], " residents"), "live in high-priority areas")
     nt <- origins$priority %in% "No timetable data"
-    if (any(nt)) subtitle <- paste0(subtitle, sprintf("; %s (%.0f%%) near stops with no timetable data",
-                                                      format(round(sum(wp[nt]), -2), big.mark = ","), 100 * sum(wp[nt]) / sum(wp)))
+    # on its own line, so that the subtitle fits a panel of a multi-city figure
+    if (any(nt)) subtitle <- paste0(subtitle, "\n", share(wp[nt]), " near stops with no timetable data")
   }
   if (identical(subtitle, NA)) subtitle <- NULL
   pc_map_base(area, network) +

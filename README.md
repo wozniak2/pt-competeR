@@ -14,11 +14,7 @@ transport (PT) and by car for every home–work pair in the metropolitan area, f
 competitive, and sorts those places by the likely cause: **no stop nearby**, **infrequent service**,
 or **car dominance that service levels do not explain**.
 
-```r
-res <- pc_run_city("Leipzig")
-```
-
-One call finds the city and its commuting area, downloads the street network, timetables, population
+One call, `pc_run_city("Leipzig")`, finds the city and its commuting area, downloads the street network, timetables, population
 and employment data, routes about three million home–work pairs by car and by PT, and returns maps,
 tables and models in a few minutes ([running time](#running-time)).
 
