@@ -14,7 +14,7 @@ pc_cache_clear(
 \item{what}{Parts to delete: any of \code{"networks"} (the largest part, and the
 cheapest to rebuild), \code{"clips"} (OpenStreetMap and timetable files
 clipped to a study area), \code{"osm"}, \code{"gtfs"}, \code{"ghs"}, \code{"eurostat"}, or
-\code{"all"}.}
+\code{"all"}. Default \code{"networks"}.}
 
 \item{cache_dir}{Cache folder (default \code{\link[=pc_cache_dir]{pc_cache_dir()}}).}
 

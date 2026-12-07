@@ -21,12 +21,14 @@
 #'
 #' @param origins Output of [pc_typology()] (projected CRS), or a `pc_result`.
 #'   Origins with no timetable data (`timetable_gap`) are left out.
-#' @param predictors Predictor columns.
-#' @param focus The predictor whose local effect is mapped.
+#' @param predictors Predictor columns. Default: those of [pc_drivers()] except
+#'   `nearest_is_rail` (`n_transfers`, `walk_share`, `daily_departures`,
+#'   `dist_to_stop_m`, `origin_dist_centre_km`, `dest_dist_centre_km`, `pop`).
+#' @param focus The predictor whose local effect is mapped. Default `"daily_departures"`.
 #' @param per Change in `focus` the benefit refers to (default: 10 more
 #'   departures a day).
-#' @param min_share Smallest bandwidth searched, as a share of the origins.
-#' @param max_search Largest number of origins used for the bandwidth search.
+#' @param min_share Smallest bandwidth searched, as a share of the origins. Default `0.25`.
+#' @param max_search Largest number of origins used for the bandwidth search. Default `4000`.
 #' @return An object of class `pc_gwr`: a list with `origins` (sf: `id`,
 #'   `pop`, `ratio`, `coef`, `se`, `t`, `p_adj`, `benefit` = fall of the ratio
 #'   for `per` more of `focus`, and `class`, quarters of the benefit), `summary`

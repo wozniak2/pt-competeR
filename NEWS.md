@@ -74,6 +74,19 @@ First development release.
 
 ## Robustness
 
+* GHSL downloads work when R's temporary folder is on another file system (common on Linux): the
+  tile was unzipped there and could not be moved into `dir` ("Invalid cross-device link").
+* `pc_ghs_download()` and `pc_ghs_tiles()` are now `pc_ghsl_download()` and `pc_ghsl_tiles()`
+  (the old names still work, with a warning); their help gives the default epoch (2025), the valid
+  epochs and links to the GHSL documentation, and a wrong epoch fails with a clear message.
+* `pc_area(crs = )` accepts any projected CRS in metres, for example the CRS of your own boundaries
+  (`crs = sf::st_crs(region)`), and refuses geographic ones.
+* Every help page states the default of each argument.
+* Saved steps, clipped street maps and timetables and GHSL clips are written through a temporary file:
+  an interrupted run (for example during the PT routing) no longer leaves a truncated file that the
+  next run would reuse and fail on.
+* `pc_run_city()` warns at the start when Java 21 is missing or another version would be used, instead
+  of failing after the downloads (r5r accepts Java 21 only).
 * Commuting areas: a city must lie in the FUA Eurostat lists for it, else the FUA it lies in is used.
   The 2021 file links Stavanger to Trondheim's FUA, Bergen to Stavanger's and Trondheim to Bergen's;
   Stavanger's car reached only 3 % of residents because its region was around Trondheim.

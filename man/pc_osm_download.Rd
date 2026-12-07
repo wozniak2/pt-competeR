@@ -11,7 +11,7 @@ pc_osm_download(area, cache_dir = pc_cache_dir(), max_gb = 2)
 
 \item{cache_dir}{Cache folder (default \code{\link[=pc_cache_dir]{pc_cache_dir()}}).}
 
-\item{max_gb}{Largest total download accepted.}
+\item{max_gb}{Largest total download accepted. Default \code{2}.}
 }
 \value{
 Path to the \code{.osm.pbf} file, clipped to the region when osmium is

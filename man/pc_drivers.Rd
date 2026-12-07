@@ -21,9 +21,9 @@ are left out.}
 departures at the nearest stop, distance to the nearest stop, distances of
 origin and destinations to the centre, residents, rail at the nearest stop.}
 
-\item{k}{Neighbours.}
+\item{k}{Neighbours. Default \code{8}.}
 
-\item{R}{Simulations for the impact p-values.}
+\item{R}{Simulations for the impact p-values. Default \code{500}.}
 }
 \value{
 A list with \code{ols}, \code{sem}, \code{sdm} model objects, a \code{comparison}

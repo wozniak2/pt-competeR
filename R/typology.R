@@ -25,15 +25,15 @@
 #' @param pop_reference Populations defining the "populated" threshold
 #'   (default: the origins' own); [pc_run()] passes all populated grid cells of
 #'   the region, as in the reference study.
-#' @param pop_quantile Quantile of `pop_reference` used as the threshold.
-#' @param k Neighbours for the LISA weights.
-#' @param alpha Significance level of the local Moran's I.
-#' @param dist_breaks Stop distance breaks (m).
+#' @param pop_quantile Quantile of `pop_reference` used as the threshold. Default `0.8`.
+#' @param k Neighbours for the LISA weights. Default `8`.
+#' @param alpha Significance level of the local Moran's I. Default `0.05`.
+#' @param dist_breaks Stop distance breaks (m). Default `c(300, 600, 1000)`.
 #' @param freq_quantiles Quantiles of stop departures separating low, medium
-#'   and high frequency.
+#'   and high frequency. Default `c(0.25, 0.75)`.
 #' @param osm_stops Optional output of [pc_osm_stops()]; [pc_run()] passes it.
 #' @param match_m An OSM stop with a timetable stop within this distance (m)
-#'   counts as covered by the timetables.
+#'   counts as covered by the timetables. Default `200`.
 #' @return `origins` with `dist_to_stop_m`, `daily_departures`,
 #'   `nearest_is_rail`, `dist_to_untimetabled_stop_m` and `timetable_gap` (with
 #'   `osm_stops`), `access`, `frequency`, `lisa` and `priority` (NA

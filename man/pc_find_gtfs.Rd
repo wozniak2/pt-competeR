@@ -26,25 +26,25 @@ country code).}
 \item{countries}{ISO 3166-1 alpha-2 codes of the feeds considered (default:
 the city's country; add neighbours for border regions).}
 
-\item{max_feed_area}{Largest feed bounding box kept, in square degrees.}
+\item{max_feed_area}{Largest feed bounding box kept, in square degrees. Default \code{500}.}
 
 \item{min_stops, min_share}{Minimum stops inside the region, absolute and as
 a share of the best-covering feed. Feeds with rail routes need only 2
-stations in the region.}
+stations in the region. Defaults: \code{min_stops = 10}, \code{min_share = 0.02}.}
 
 \item{min_core_density}{If the kept feeds have fewer stops per km2 in the
 core city than this, the city's own transit is missing (for example a
 regional feed is no longer published) and national feeds of the country
-(up to 5,000 square degrees) are added and clipped.}
+(up to 5,000 square degrees) are added and clipped. Default \code{2}.}
 
 \item{exclude}{Optional Mobility Database ids to skip.}
 
-\item{max_age_days}{Re-download cached feeds older than this.}
+\item{max_age_days}{Re-download cached feeds older than this. Default \code{14}.}
 
 \item{shift_outdated}{When the only timetable of the core city's own network
 is outdated (its publisher's link gave no current one), use its last timetable,
 moved forward by whole weeks into the period of the current feeds (days of
-the week kept), with a warning. \code{FALSE} drops it instead.}
+the week kept), with a warning. \code{FALSE} drops it instead. Default \code{TRUE}.}
 }
 \value{
 A data.frame of kept feeds with \code{id}, \code{provider}, \code{stops_in_region},

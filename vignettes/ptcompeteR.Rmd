@@ -119,8 +119,8 @@ area
 
 ```{r}
 cache <- "runs/cache"
-ghs_pop  <- pc_ghs_download(area, "pop",  file.path(cache, "ghs"))
-ghs_nres <- pc_ghs_download(area, "nres", file.path(cache, "ghs"))
+ghs_pop  <- pc_ghsl_download(area, "pop",  file.path(cache, "ghs"))
+ghs_nres <- pc_ghsl_download(area, "nres", file.path(cache, "ghs"))
 osm      <- pc_osm_layers("region.osm.pbf", area, file.path(cache, "osm"))
 
 grid <- pc_grid(area, cell = 200)

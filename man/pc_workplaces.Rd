@@ -24,16 +24,16 @@ pc_workplaces(
 employment of the core city).}
 
 \item{ghs_nres}{Optional path or SpatRaster of GHS-BUILT-V non-residential
-volume (see \code{\link[=pc_ghs_download]{pc_ghs_download()}}).}
+volume (see \code{\link[=pc_ghsl_download]{pc_ghsl_download()}}).}
 
 \item{scope}{\code{"core"} puts all jobs in the core city (destinations are core
-cells, as in the reference study); \code{"region"} spreads them over the region.}
+cells, as in the reference study); \code{"region"} spreads them over the region. Default \code{"core"}.}
 
-\item{poi_share}{Weight of the point term (0.2 in the reference study).}
+\item{poi_share}{Weight of the point term (0.2 in the reference study). Default \code{0.2}.}
 
-\item{building_source}{\code{"auto"}, \code{"osm"} or \code{"ghs"}.}
+\item{building_source}{\code{"auto"}, \code{"osm"} or \code{"ghs"}. Default \code{"auto"}.}
 
-\item{min_typed_share}{Threshold for \code{"auto"}.}
+\item{min_typed_share}{Threshold for \code{"auto"}. Default \code{0.25}.}
 }
 \value{
 \code{grid} with columns \code{jobs}, \code{bld} (building term) and \code{poi}, and

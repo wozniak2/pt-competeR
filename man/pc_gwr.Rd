@@ -18,16 +18,18 @@ pc_gwr(
 \item{origins}{Output of \code{\link[=pc_typology]{pc_typology()}} (projected CRS), or a \code{pc_result}.
 Origins with no timetable data (\code{timetable_gap}) are left out.}
 
-\item{predictors}{Predictor columns.}
+\item{predictors}{Predictor columns. Default: those of \code{\link[=pc_drivers]{pc_drivers()}} except
+\code{nearest_is_rail} (\code{n_transfers}, \code{walk_share}, \code{daily_departures},
+\code{dist_to_stop_m}, \code{origin_dist_centre_km}, \code{dest_dist_centre_km}, \code{pop}).}
 
-\item{focus}{The predictor whose local effect is mapped.}
+\item{focus}{The predictor whose local effect is mapped. Default \code{"daily_departures"}.}
 
 \item{per}{Change in \code{focus} the benefit refers to (default: 10 more
 departures a day).}
 
-\item{min_share}{Smallest bandwidth searched, as a share of the origins.}
+\item{min_share}{Smallest bandwidth searched, as a share of the origins. Default \code{0.25}.}
 
-\item{max_search}{Largest number of origins used for the bandwidth search.}
+\item{max_search}{Largest number of origins used for the bandwidth search. Default \code{4000}.}
 }
 \value{
 An object of class \code{pc_gwr}: a list with \code{origins} (sf: \code{id},

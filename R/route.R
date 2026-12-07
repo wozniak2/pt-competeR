@@ -8,8 +8,8 @@
 #' @param pbf OSM `.pbf` for the street network. A file clipped to the region
 #'   builds much faster than a whole country or province extract.
 #' @param gtfs Character vector of GTFS `.zip` files.
-#' @param memory Java heap, for example `"16G"`.
-#' @param overwrite Rebuild even if `network.dat` exists.
+#' @param memory Java heap, for example `"16G"`. Default `"16G"`.
+#' @param overwrite Rebuild even if `network.dat` exists. Default `FALSE`.
 #' @return An r5r network object.
 #' @export
 #' @examples
@@ -48,18 +48,19 @@ pc_network <- function(dir, pbf, gtfs, memory = "16G", overwrite = FALSE) {
 #' @param departure POSIXct departure time (a weekday covered by all feeds).
 #' @param max_walk_time,max_trip_duration,max_rides PT limits (15 min,
 #'   90 min, 3 boardings in the reference study).
+#'   Defaults: `max_walk_time = 15`, `max_trip_duration = 90`, `max_rides = 3`.
 #' @param pt_window Minutes after `departure` within which the PT trip may
 #'   leave (10, the r5r default for itineraries, in the reference study).
-#' @param max_car_time Car search limit in minutes (free-flow).
+#' @param max_car_time Car search limit in minutes (free-flow). Default `90`.
 #' @param car_direction `"reverse"` (destinations to origins, fewer searches)
-#'   or `"forward"` (origins to destinations, as in the reference study).
+#'   or `"forward"` (origins to destinations, as in the reference study). Default `"reverse"`.
 #' @param breakdown If `TRUE` (default) PT times are split into access, wait,
 #'   ride, transfer and egress time plus the number of boardings (needed by
 #'   [pc_drivers()]). `FALSE` routes PT with the plain travel-time matrix.
 #' @param out_dir Folder for the chunk files. `NULL` keeps everything in
 #'   memory.
-#' @param chunk Origins per chunk.
-#' @param n_threads Threads for r5r.
+#' @param chunk Origins per chunk. Default `500`.
+#' @param n_threads Threads for r5r. Default `Inf`.
 #' @return A data.table with one row per pair reachable by car: `from_id`,
 #'   `to_id`, `car_time`, `pt_time` (NA without a PT itinerary) and, with
 #'   `breakdown`, `access_time`, `wait_time`, `ride_time`, `transfer_time`,
@@ -99,7 +100,7 @@ pc_route <- function(network, cells, departure, max_walk_time = 15, max_trip_dur
       car_all <- car_ttm(D, O)
       data.table::setnames(car_all, c("from_id", "to_id"), c("to_id", "from_id"))
       car_all[, `:=`(from_id = as.integer(from_id), to_id = as.integer(to_id))]
-      if (!is.null(fc)) saveRDS(car_all, fc)
+      if (!is.null(fc)) pc_save_rds(car_all, fc)
       cli::cli_alert_info("car times: {nrow(D)} searches from the workplace blocks, {pc_elapsed(t1)}")
     }
     data.table::setkeyv(car_all, "from_id")
@@ -140,7 +141,7 @@ pc_route <- function(network, cells, departure, max_walk_time = 15, max_trip_dur
     }
     pt[, `:=`(from_id = as.integer(from_id), to_id = as.integer(to_id))]
     x <- merge(car, pt, by = c("from_id", "to_id"), all.x = TRUE)
-    if (!is.null(f)) saveRDS(x, f)
+    if (!is.null(f)) pc_save_rds(x, f)
     res[[i]] <- x
     done <- done + 1L
     if (bar) cli::cli_progress_update() else {
@@ -175,7 +176,7 @@ pc_congestion_poznan <- function() {
 #' @param cells Output of [pc_cells()].
 #' @param factors `NULL` (no scaling), a single number, or a data.frame with
 #'   `lower_km`, `upper_km`, `k` (see [pc_congestion_poznan()]).
-#' @param circuity Road distance / straight-line distance.
+#' @param circuity Road distance / straight-line distance. Default `1.3`.
 #' @return `od` with `euclid_km` and `car_time_cal`.
 #' @export
 #' @examples
@@ -201,3 +202,15 @@ pc_congestion <- function(od, cells, factors = NULL, circuity = 1.3) {
   od
 }
 utils::globalVariables(c("ox", "oy", "dx", "dy", ".I", "V1"))
+
+# major version of the Java that r5r will find (JAVA_HOME first, then the PATH); NA if none
+pc_java_version <- function() {
+  jh <- Sys.getenv("JAVA_HOME")
+  java <- if (nzchar(jh)) file.path(jh, "bin", if (.Platform$OS.type == "windows") "java.exe" else "java") else ""
+  if (!nzchar(java) || !file.exists(java)) java <- Sys.which("java")
+  if (!nzchar(java)) return(NA_integer_)
+  v <- tryCatch(suppressWarnings(system2(java, "-version", stdout = TRUE, stderr = TRUE)), error = function(e) character(0))
+  m <- regmatches(v, regexpr('version "[0-9]+', v))
+  if (!length(m)) return(NA_integer_)
+  as.integer(sub('version "', "", m[1]))   # "1.8.0" (Java 8) gives 1
+}

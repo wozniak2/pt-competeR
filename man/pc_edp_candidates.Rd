@@ -18,7 +18,7 @@ pc_edp_candidates(
 
 \item{countries}{ISO 3166-1 alpha-2 codes.}
 
-\item{max_candidates}{Most files downloaded.}
+\item{max_candidates}{Most files downloaded. Default \code{8}.}
 }
 \value{
 A data.table of candidate feeds in the layout \code{\link[=pc_find_gtfs]{pc_find_gtfs()}} uses.

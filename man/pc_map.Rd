@@ -31,10 +31,10 @@ pc_map(
 \item{cell}{Size of the origin cells (m); by default taken from the origins
 (200, or more where \code{\link[=pc_cells]{pc_cells()}} merged them).}
 
-\item{legend}{\code{"bottom"}, \code{"right"} or \code{"none"}.}
+\item{legend}{\code{"bottom"}, \code{"right"} or \code{"none"}. Default \code{"bottom"}.}
 
 \item{caption}{Show the caption explaining the background network (set
-\code{FALSE} when combining several maps and add it once).}
+\code{FALSE} when combining several maps and add it once). Default \code{TRUE}.}
 }
 \value{
 A ggplot object.

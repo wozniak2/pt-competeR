@@ -34,12 +34,12 @@ pc_tomtom_key <- function() {
 #' @param departure POSIXct departure time. TomTom only predicts future trips:
 #'   the same weekday and time of day in the coming weeks is used.
 #' @param key TomTom API key; see [pc_tomtom_key()].
-#' @param n Number of pairs (requests), spread evenly over the distance bands.
-#' @param bands Road-distance band limits (km).
-#' @param circuity Road distance / straight-line distance.
+#' @param n Number of pairs (requests), spread evenly over the distance bands. Default `300`.
+#' @param bands Road-distance band limits (km). Default `c(0, 5, 10, 15, 20, 30, Inf)`.
+#' @param circuity Road distance / straight-line distance. Default `1.3`.
 #' @param min_pairs Bands with fewer answered pairs take the median factor of
-#'   all pairs.
-#' @param seed Random seed for the sample.
+#'   all pairs. Default `5`.
+#' @param seed Random seed for the sample. Default `1`.
 #' @return A data.frame with `lower_km`, `upper_km`, `k` and `n` (answered
 #'   pairs), usable as `factors` in [pc_congestion()]; the pairs with both
 #'   times are in `attr(, "pairs")`.

@@ -9,7 +9,7 @@ pc_population(grid, ghs_pop, working_age_share = 0.55)
 \arguments{
 \item{grid}{Output of \code{\link[=pc_grid]{pc_grid()}}.}
 
-\item{ghs_pop}{Path or SpatRaster of GHS-POP (see \code{\link[=pc_ghs_download]{pc_ghs_download()}}).}
+\item{ghs_pop}{Path or SpatRaster of GHS-POP (see \code{\link[=pc_ghsl_download]{pc_ghsl_download()}}).}
 
 \item{working_age_share}{Multiplier from total to commuting-age population.
 The default 0.55 is the ratio of working-age (26-60) register population
@@ -25,7 +25,7 @@ Residents per grid cell from GHS-POP
 \examples{
 \dontrun{
 g <- pc_grid(livorno$area)
-g <- pc_population(g, pc_ghs_download(livorno$area, "pop", dir = tempdir()))
+g <- pc_population(g, pc_ghsl_download(livorno$area, "pop", dir = tempdir()))
 sum(g$pop)
 }
 }

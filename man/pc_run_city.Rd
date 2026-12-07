@@ -37,7 +37,7 @@ automatic inputs.}
 automatically (for example the city operator's feed when the catalogues
 miss it; see \code{\link[=pc_gtfs_hint]{pc_gtfs_hint()}}). Use \code{gtfs} instead to replace them.}
 
-\item{time}{Departure time of day.}
+\item{time}{Departure time of day. Default \code{"07:00:00"}.}
 
 \item{congestion}{Car peak factors for \code{\link[=pc_congestion]{pc_congestion()}}. Default \code{"auto"}:
 measured for the city with TomTom (\code{\link[=pc_congestion_tomtom]{pc_congestion_tomtom()}}) when a TomTom
@@ -51,7 +51,7 @@ number of jobs of its previous run (saved in \code{dir}), so its results come
 from the saved steps in seconds. \code{TRUE} looks for current timetables and
 a new routing day instead (the city is then routed again). The previous
 inputs are also replaced when their files are gone or no longer run on
-the routing day.}
+the routing day. Default \code{FALSE}.}
 
 \item{...}{Further arguments to \code{\link[=pc_run]{pc_run()}} (e.g. \code{cells_args}).}
 }

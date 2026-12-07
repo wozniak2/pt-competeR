@@ -12,7 +12,7 @@ pc_pick_date(gtfs, from = NULL, days = 42)
 \item{from}{First day considered (default: today, or the start of the
 common period if that is later or today is past it).}
 
-\item{days}{Number of days searched.}
+\item{days}{Number of days searched. Default \code{42}.}
 }
 \value{
 A Date, with attribute \code{trips} (trips per feed on that day).

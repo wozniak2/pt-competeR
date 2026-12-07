@@ -10,9 +10,9 @@ pc_estimate_jobs(grid, working_age_share = 0.55, jobs_per_resident = 0.7)
 \item{grid}{Grid with \code{pop} (see \code{\link[=pc_population]{pc_population()}}).}
 
 \item{working_age_share}{The share used in \code{\link[=pc_population]{pc_population()}} (to recover
-total residents).}
+total residents). Default \code{0.55}.}
 
-\item{jobs_per_resident}{Jobs per resident of the core city.}
+\item{jobs_per_resident}{Jobs per resident of the core city. Default \code{0.7}.}
 }
 \value{
 Number of jobs.

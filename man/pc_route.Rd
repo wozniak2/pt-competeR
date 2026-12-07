@@ -28,15 +28,16 @@ pc_route(
 \item{departure}{POSIXct departure time (a weekday covered by all feeds).}
 
 \item{max_walk_time, max_trip_duration, max_rides}{PT limits (15 min,
-90 min, 3 boardings in the reference study).}
+90 min, 3 boardings in the reference study).
+Defaults: \code{max_walk_time = 15}, \code{max_trip_duration = 90}, \code{max_rides = 3}.}
 
 \item{pt_window}{Minutes after \code{departure} within which the PT trip may
 leave (10, the r5r default for itineraries, in the reference study).}
 
-\item{max_car_time}{Car search limit in minutes (free-flow).}
+\item{max_car_time}{Car search limit in minutes (free-flow). Default \code{90}.}
 
 \item{car_direction}{\code{"reverse"} (destinations to origins, fewer searches)
-or \code{"forward"} (origins to destinations, as in the reference study).}
+or \code{"forward"} (origins to destinations, as in the reference study). Default \code{"reverse"}.}
 
 \item{breakdown}{If \code{TRUE} (default) PT times are split into access, wait,
 ride, transfer and egress time plus the number of boardings (needed by
@@ -45,9 +46,9 @@ ride, transfer and egress time plus the number of boardings (needed by
 \item{out_dir}{Folder for the chunk files. \code{NULL} keeps everything in
 memory.}
 
-\item{chunk}{Origins per chunk.}
+\item{chunk}{Origins per chunk. Default \code{500}.}
 
-\item{n_threads}{Threads for r5r.}
+\item{n_threads}{Threads for r5r. Default \code{Inf}.}
 }
 \value{
 A data.table with one row per pair reachable by car: \code{from_id},

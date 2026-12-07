@@ -26,8 +26,8 @@
 #' @param country Optional country name (English) to disambiguate.
 #' @param cache_dir Folder for the boundary files, downloaded once (default
 #'   [pc_cache_dir()]).
-#' @param source `"auto"` (Eurostat, then GHSL), `"eurostat"` or `"ghsl"`.
-#' @param fallback_buffer_km Buffer around the core when no FUA is found.
+#' @param source `"auto"` (Eurostat, then GHSL), `"eurostat"` or `"ghsl"`. Default `"auto"`.
+#' @param fallback_buffer_km Buffer around the core when no FUA is found. Default `20`.
 #' @param shared_fua For an FUA shared by several Urban Audit cities:
 #'   `"split"` (default) leaves out the other cities and the municipalities
 #'   that are pulled more strongly to one of them (city residents / distance
@@ -313,10 +313,13 @@ pc_fua <- function(cache_dir) {
   if (!file.exists(gp)) {
     url <- paste0("https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/GHSL/GHS_FUA_UCDB2015_GLOBE_R2019A/V1-0/",
                   "GHS_FUA_UCDB2015_GLOBE_R2019A_54009_1K_V1_0.zip")
-    zf <- tempfile(fileext = ".zip")
+    zf <- file.path(dir, basename(url))
     if (!pc_download(url, zf)) stop("could not download the GHSL Functional Urban Areas")
-    utils::unzip(zf, files = basename(gp), exdir = dir)
-    unlink(zf)
+    tmp <- tempfile("fua", tmpdir = dir)   # unzipped aside, so an interrupted unzip leaves no gpkg
+    utils::unzip(zf, files = basename(gp), exdir = tmp)
+    ok <- pc_move(file.path(tmp, basename(gp)), gp)
+    unlink(c(zf, tmp), recursive = TRUE)
+    if (!ok) stop("could not write ", gp)
   }
   sf::st_read(gp, quiet = TRUE)
 }
@@ -331,7 +334,7 @@ pc_fua <- function(cache_dir) {
 #'
 #' @param area A [pc_area()] object.
 #' @param cache_dir Cache folder (default [pc_cache_dir()]).
-#' @param max_gb Largest total download accepted.
+#' @param max_gb Largest total download accepted. Default `2`.
 #' @return Path to the `.osm.pbf` file, clipped to the region when osmium is
 #'   available (see [pc_osm_clip()]).
 #' @export
@@ -367,8 +370,10 @@ pc_osm_download <- function(area, cache_dir = pc_cache_dir(), max_gb = 2) {
     message("region spans ", nrow(parts), " Geofabrik extracts: ", paste(parts$id, collapse = ", "))
     clips <- vapply(seq_len(nrow(parts)), function(i) pc_osm_clip(get(parts$pbf[i], parts$pbf_file_size[i]), area, dir),
                     character(1))
-    st <- system2(osmium, c("merge", "--overwrite", "-o", shQuote(out), shQuote(clips)), stdout = FALSE, stderr = FALSE)
-    if (st != 0 || !file.exists(out)) stop("osmium merge failed")
+    pc_write_atomic(out, function(p) {
+      st <- system2(osmium, c("merge", "--overwrite", "-o", shQuote(p), shQuote(clips)), stdout = FALSE, stderr = FALSE)
+      if (st != 0) stop("osmium merge failed")
+    })
     message(sprintf("OSM merged and clipped: %.0f MB", file.size(out) / 1e6))
     return(out)
   }
@@ -431,7 +436,7 @@ pc_osmium <- function() {
 #' @param pbf Path to an `.osm.pbf` file.
 #' @param area A [pc_area()] object.
 #' @param dir Output folder.
-#' @param buffer_km Buffer around the region (keeps roads just outside it).
+#' @param buffer_km Buffer around the region (keeps roads just outside it). Default `5`.
 #' @return Path to the clipped (or original) `.pbf`.
 #' @export
 #' @examples
@@ -449,9 +454,12 @@ pc_osm_clip <- function(pbf, area, dir = dirname(pbf), buffer_km = 5) {
     return(pbf)
   }
   bb <- pc_bbox_ll(area, buffer = buffer_km * 1000)
-  st <- system2(osmium, c("extract", "-b", paste(round(bb, 5), collapse = ","), "-s", "complete_ways",
-                          "--overwrite", "-o", shQuote(out), shQuote(pbf)), stdout = FALSE, stderr = FALSE)
-  if (st != 0 || !file.exists(out)) { warning("osmium extract failed; using the unclipped file"); return(pbf) }
+  ok <- tryCatch(pc_write_atomic(out, function(p) {
+    st <- system2(osmium, c("extract", "-b", paste(round(bb, 5), collapse = ","), "-s", "complete_ways",
+                            "--overwrite", "-o", shQuote(p), shQuote(pbf)), stdout = FALSE, stderr = FALSE)
+    if (st != 0) stop("osmium extract failed")
+  }), error = function(e) NULL)
+  if (is.null(ok)) { warning("osmium extract failed; using the unclipped file"); return(pbf) }
   message(sprintf("OSM clipped to the region: %.0f MB -> %.0f MB", file.size(pbf) / 1e6, file.size(out) / 1e6))
   out
 }
@@ -472,20 +480,20 @@ pc_osm_clip <- function(pbf, area, dir = dirname(pbf), buffer_km = 5) {
 #' @param cache_dir Cache folder (default [pc_cache_dir()]).
 #' @param countries ISO 3166-1 alpha-2 codes of the feeds considered (default:
 #'   the city's country; add neighbours for border regions).
-#' @param max_feed_area Largest feed bounding box kept, in square degrees.
+#' @param max_feed_area Largest feed bounding box kept, in square degrees. Default `500`.
 #' @param min_stops,min_share Minimum stops inside the region, absolute and as
 #'   a share of the best-covering feed. Feeds with rail routes need only 2
-#'   stations in the region.
+#'   stations in the region. Defaults: `min_stops = 10`, `min_share = 0.02`.
 #' @param min_core_density If the kept feeds have fewer stops per km2 in the
 #'   core city than this, the city's own transit is missing (for example a
 #'   regional feed is no longer published) and national feeds of the country
-#'   (up to 5,000 square degrees) are added and clipped.
+#'   (up to 5,000 square degrees) are added and clipped. Default `2`.
 #' @param exclude Optional Mobility Database ids to skip.
-#' @param max_age_days Re-download cached feeds older than this.
+#' @param max_age_days Re-download cached feeds older than this. Default `14`.
 #' @param shift_outdated When the only timetable of the core city's own network
 #'   is outdated (its publisher's link gave no current one), use its last timetable,
 #'   moved forward by whole weeks into the period of the current feeds (days of
-#'   the week kept), with a warning. `FALSE` drops it instead.
+#'   the week kept), with a warning. `FALSE` drops it instead. Default `TRUE`.
 #' @return A data.frame of kept feeds with `id`, `provider`, `stops_in_region`,
 #'   service period `from`/`to`, `path` (clipped where needed) and `shifted`
 #'   (an outdated timetable moved forward, see `shift_outdated`).
@@ -733,7 +741,7 @@ pc_eu_countries <- c("AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR",
 #' @param area A [pc_area()] object.
 #' @param cache_dir Cache folder (default [pc_cache_dir()]).
 #' @param countries ISO 3166-1 alpha-2 codes.
-#' @param max_candidates Most files downloaded.
+#' @param max_candidates Most files downloaded. Default `8`.
 #' @return A data.table of candidate feeds in the layout [pc_find_gtfs()] uses.
 #' @export
 #' @examples
@@ -771,7 +779,7 @@ pc_edp_candidates <- function(area, cache_dir = pc_cache_dir(), countries = attr
         if (length(ds) >= js$result$count || page >= 20) break
       }
       ds <- Filter(function(d) grepl("gtfs", norm(list(d$title, d$description, d$keywords, d$distributions))), ds)
-      saveRDS(ds, f)
+      pc_save_rds(ds, f)
     }
     for (d in ds) {
       txt <- paste0(" ", gsub("[^a-z0-9]+", " ", norm(list(d$title, d$description, d$keywords, d$publisher))), " ")
@@ -916,7 +924,7 @@ pc_gtfs_shift <- function(path, days, dir) {
     for (cl in intersect(cols[[t]], names(d))) data.table::set(d, j = cl, value = mv(d[[cl]]))
     data.table::fwrite(d, ft)
   }
-  zip::zip(out, files = list.files(src), root = src)
+  pc_zip_dir(src, out)
   out
 }
 
@@ -981,7 +989,7 @@ pc_gtfs_clip <- function(path, area, dir) {
   ag <- utils::unzip(path, files = grep("agency.txt$", utils::unzip(path, list = TRUE)$Name, value = TRUE), exdir = src, junkpaths = TRUE)
   # zip() works from inside `root`, so the archive needs an absolute path
   out <- file.path(normalizePath(dir, winslash = "/"), basename(out))
-  zip::zip(out, files = list.files(src), root = src)
+  pc_zip_dir(src, out)
   out
 }
 utils::globalVariables(c("shape_id", "parent_station", "from_stop_id", "to_stop_id", "start_date", "end_date"))
@@ -1000,7 +1008,7 @@ utils::globalVariables(c("feed_area", "location.bounding_box.maximum_longitude",
 #' @param gtfs GTFS `.zip` files.
 #' @param from First day considered (default: today, or the start of the
 #'   common period if that is later or today is past it).
-#' @param days Number of days searched.
+#' @param days Number of days searched. Default `42`.
 #' @return A Date, with attribute `trips` (trips per feed on that day).
 #' @export
 #' @examples
@@ -1052,8 +1060,8 @@ pc_pick_date <- function(gtfs, from = NULL, days = 42) {
 #'
 #' @param grid Grid with `pop` (see [pc_population()]).
 #' @param working_age_share The share used in [pc_population()] (to recover
-#'   total residents).
-#' @param jobs_per_resident Jobs per resident of the core city.
+#'   total residents). Default `0.55`.
+#' @param jobs_per_resident Jobs per resident of the core city. Default `0.7`.
 #' @return Number of jobs.
 #' @export
 #' @examples
@@ -1080,7 +1088,7 @@ pc_estimate_jobs <- function(grid, working_age_share = 0.55, jobs_per_resident =
 #' @param extra_gtfs GTFS `.zip` files of your own, added to the feeds found
 #'   automatically (for example the city operator's feed when the catalogues
 #'   miss it; see [pc_gtfs_hint()]). Use `gtfs` instead to replace them.
-#' @param time Departure time of day.
+#' @param time Departure time of day. Default `"07:00:00"`.
 #' @param congestion Car peak factors for [pc_congestion()]. Default `"auto"`:
 #'   measured for the city with TomTom ([pc_congestion_tomtom()]) when a TomTom
 #'   API key is set ([pc_tomtom_key()]; the free tier is enough), otherwise
@@ -1092,7 +1100,7 @@ pc_estimate_jobs <- function(grid, working_age_share = 0.55, jobs_per_resident =
 #'   from the saved steps in seconds. `TRUE` looks for current timetables and
 #'   a new routing day instead (the city is then routed again). The previous
 #'   inputs are also replaced when their files are gone or no longer run on
-#'   the routing day.
+#'   the routing day. Default `FALSE`.
 #' @param ... Further arguments to [pc_run()] (e.g. `cells_args`).
 #' @return The [pc_run()] result, with the inputs used in `$inputs`.
 #' @export
@@ -1115,6 +1123,12 @@ pc_run_city <- function(city, country = NULL, dir = NULL, cache_dir = pc_cache_d
   dir.create(dir, showWarnings = FALSE, recursive = TRUE)
   dir <- normalizePath(dir, winslash = "/")
   cli::cli_rule(left = paste("ptcompeteR \u2014", city))
+  jv <- pc_java_version()
+  if (is.na(jv) || jv != 21) {   # r5r accepts Java 21 only
+    cli::cli_alert_warning(paste(if (is.na(jv)) "Java not found" else paste("Java", jv, "found"),
+                                 "- the routing (r5r) needs Java 21 (JDK) exactly and would fail after the downloads;",
+                                 "install JDK 21, e.g. from https://adoptium.net, and set JAVA_HOME to it"))
+  }
   cli::cli_alert_info("a first run takes a few minutes (more when a country's map and timetables are downloaded for the first time); a repeat run takes seconds")
   cli::cli_alert_info("results: {.path {dir}}")
   cli::cli_alert_info("downloads: {.path {cache_dir}} (see pc_cache_info())")
@@ -1164,7 +1178,7 @@ pc_run_city <- function(city, country = NULL, dir = NULL, cache_dir = pc_cache_d
                                       format(as.numeric(total_jobs), big.mark = ","))
   }
   if (is.null(total_jobs)) {
-    g <- pc_population(pc_grid(area), pc_ghs_download(area, "pop", file.path(cache_dir, "ghs")))
+    g <- pc_population(pc_grid(area), pc_ghsl_download(area, "pop", file.path(cache_dir, "ghs")))
     total_jobs <- pc_estimate_jobs(g)
     message("jobs in the core (estimated from residents): ", format(total_jobs, big.mark = ","))
   }
@@ -1172,7 +1186,7 @@ pc_run_city <- function(city, country = NULL, dir = NULL, cache_dir = pc_cache_d
   pc_step_done(s)
   res <- pc_run(area, dir = dir, pbf = pbf, gtfs = gtfs, departure = departure, total_jobs = total_jobs,
                 cache_dir = cache_dir, congestion = congestion, started = started, ...)
-  saveRDS(list(gtfs = gtfs, extra_gtfs = if (is.null(prev)) extra_gtfs else prev$extra_gtfs, departure = departure,
+  pc_save_rds(list(gtfs = gtfs, extra_gtfs = if (is.null(prev)) extra_gtfs else prev$extra_gtfs, departure = departure,
                time = time, total_jobs = total_jobs, saved = Sys.time()), prev_f)
   res$inputs <- list(area = area, pbf = pbf, gtfs = gtfs, departure = departure, total_jobs = total_jobs,
                      congestion = res$congestion)

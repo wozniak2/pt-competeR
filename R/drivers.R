@@ -12,8 +12,8 @@
 #' @param predictors Predictor columns. Default: transfers, walking share,
 #'   departures at the nearest stop, distance to the nearest stop, distances of
 #'   origin and destinations to the centre, residents, rail at the nearest stop.
-#' @param k Neighbours.
-#' @param R Simulations for the impact p-values.
+#' @param k Neighbours. Default `8`.
+#' @param R Simulations for the impact p-values. Default `500`.
 #' @return A list with `ols`, `sem`, `sdm` model objects, a `comparison`
 #'   data.frame (AIC, log-likelihood) and `impacts` (direct, indirect, total
 #'   effects with p-values).

@@ -58,9 +58,9 @@ pc_theme <- function(base_size = 11) {
 #' @param subtitle Subtitle; `NULL` for an automatic one, `NA` for none.
 #' @param cell Size of the origin cells (m); by default taken from the origins
 #'   (200, or more where [pc_cells()] merged them).
-#' @param legend `"bottom"`, `"right"` or `"none"`.
+#' @param legend `"bottom"`, `"right"` or `"none"`. Default `"bottom"`.
 #' @param caption Show the caption explaining the background network (set
-#'   `FALSE` when combining several maps and add it once).
+#'   `FALSE` when combining several maps and add it once). Default `TRUE`.
 #' @return A ggplot object.
 #' @export
 #' @examples
@@ -220,7 +220,7 @@ utils::globalVariables("priority")
 #'
 #' @param od Output of [pc_ratio()] (needs `euclid_km` from [pc_congestion()]),
 #'   or a [pc_run()] result.
-#' @param bin_km Width of the distance bins.
+#' @param bin_km Width of the distance bins. Default `2`.
 #' @param title Optional title.
 #' @return A ggplot object.
 #' @export

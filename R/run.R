@@ -1,6 +1,6 @@
 #' Run the whole workflow for one city
 #'
-#' Chains [pc_ghs_download()], [pc_osm_layers()], [pc_grid()],
+#' Chains [pc_ghsl_download()], [pc_osm_layers()], [pc_grid()],
 #' [pc_population()], [pc_workplaces()], [pc_cells()], [pc_network()],
 #' [pc_route()], [pc_congestion()], [pc_ratio()], [pc_origins()],
 #' [pc_stops()], [pc_typology()] and (optionally) [pc_drivers()] and [pc_gwr()]. Each step
@@ -19,14 +19,14 @@
 #'   car times), `"tomtom"` to measure them for this city with
 #'   [pc_congestion_tomtom()], or `"auto"`: TomTom when a key is set
 #'   ([pc_tomtom_key()]), else [pc_congestion_poznan()].
-#' @param cell Grid cell size (m).
-#' @param working_age_share See [pc_population()].
+#' @param cell Grid cell size (m). Default `200`.
+#' @param working_age_share See [pc_population()]. Default `0.55`.
 #' @param cells_args,route_args,workplace_args Lists of further arguments to
 #'   [pc_cells()], [pc_route()] and [pc_workplaces()].
-#' @param drivers Fit [pc_drivers()].
+#' @param drivers Fit [pc_drivers()]. Default `TRUE`.
 #' @param gwr Fit [pc_gwr()] (needs the GWmodel package; skipped with a message
-#'   when it is missing or the region has too few areas with PT).
-#' @param memory Java heap for r5r.
+#'   when it is missing or the region has too few areas with PT). Default `TRUE`.
+#' @param memory Java heap for r5r. Default `"16G"`.
 #' @param cache_dir Folder for the inputs that do not depend on the run
 #'   settings: GHSL tiles and clips, OSM layers and r5r networks. Point several
 #'   runs (variants, cities) to the same folder to store these only once; files
@@ -79,8 +79,8 @@ pc_run <- function(area, dir, pbf, gtfs, departure, total_jobs, osm_pbf = pbf, c
     }
     s <- pc_step(label[[name]])
     v <- force(expr)
-    saveRDS(v, f)
-    keys[[file]] <<- key; saveRDS(keys, kf)
+    pc_save_rds(v, f)
+    keys[[file]] <<- key; pc_save_rds(keys, kf)
     timing[[name]] <<- as.numeric(difftime(Sys.time(), s$t0, units = "mins"))
     pc_step_done(s)
     v
@@ -92,8 +92,8 @@ pc_run <- function(area, dir, pbf, gtfs, departure, total_jobs, osm_pbf = pbf, c
     v
   }
   s_in <- pc_step("Input layers (GHSL population and buildings, OpenStreetMap)")
-  ghs_pop <- cached("GHS population", pc_ghs_download(area, "pop", file.path(cache_dir, "ghs")))
-  ghs_nres <- cached("GHS non-residential volume", pc_ghs_download(area, "nres", file.path(cache_dir, "ghs")))
+  ghs_pop <- cached("GHS population", pc_ghsl_download(area, "pop", file.path(cache_dir, "ghs")))
+  ghs_nres <- cached("GHS non-residential volume", pc_ghsl_download(area, "nres", file.path(cache_dir, "ghs")))
   osm <- cached("OSM layers", pc_osm_layers(osm_pbf, area, file.path(cache_dir, "osm")))
   network <- cached("OSM network", tryCatch(pc_osm_network(osm_pbf, area, file.path(cache_dir, "osm")),
                                             error = function(e) { message("map network skipped: ", conditionMessage(e)); NULL }))
@@ -116,7 +116,7 @@ pc_run <- function(area, dir, pbf, gtfs, departure, total_jobs, osm_pbf = pbf, c
     ck <- file.path(chunks, "key.rds")
     # chunks of an interrupted run are reused only if they were routed with the same inputs
     if (dir.exists(chunks) && !(file.exists(ck) && identical(readRDS(ck), k_od))) unlink(chunks, recursive = TRUE)
-    dir.create(chunks, showWarnings = FALSE); saveRDS(k_od, ck)
+    dir.create(chunks, showWarnings = FALSE); pc_save_rds(k_od, ck)
     nd <- file.path(cache_dir, paste0("network_", pc_key(pbf, gtfs)))
     if (!file.exists(file.path(nd, "network.dat")))
       cli::cli_alert_info("building the routing network from the street map and timetables (once per set of inputs)")

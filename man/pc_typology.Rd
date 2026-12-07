@@ -26,21 +26,21 @@ pc_typology(
 (default: the origins' own); \code{\link[=pc_run]{pc_run()}} passes all populated grid cells of
 the region, as in the reference study.}
 
-\item{pop_quantile}{Quantile of \code{pop_reference} used as the threshold.}
+\item{pop_quantile}{Quantile of \code{pop_reference} used as the threshold. Default \code{0.8}.}
 
-\item{k}{Neighbours for the LISA weights.}
+\item{k}{Neighbours for the LISA weights. Default \code{8}.}
 
-\item{alpha}{Significance level of the local Moran's I.}
+\item{alpha}{Significance level of the local Moran's I. Default \code{0.05}.}
 
-\item{dist_breaks}{Stop distance breaks (m).}
+\item{dist_breaks}{Stop distance breaks (m). Default \code{c(300, 600, 1000)}.}
 
 \item{freq_quantiles}{Quantiles of stop departures separating low, medium
-and high frequency.}
+and high frequency. Default \code{c(0.25, 0.75)}.}
 
 \item{osm_stops}{Optional output of \code{\link[=pc_osm_stops]{pc_osm_stops()}}; \code{\link[=pc_run]{pc_run()}} passes it.}
 
 \item{match_m}{An OSM stop with a timetable stop within this distance (m)
-counts as covered by the timetables.}
+counts as covered by the timetables. Default \code{200}.}
 }
 \value{
 \code{origins} with \code{dist_to_stop_m}, \code{daily_departures},

@@ -11,7 +11,7 @@ pc_accessibility(od, cells, thresholds = c(30, 45, 60))
 
 \item{cells}{Output of \code{\link[=pc_cells]{pc_cells()}}.}
 
-\item{thresholds}{Travel-time thresholds in minutes.}
+\item{thresholds}{Travel-time thresholds in minutes. Default \code{c(30, 45, 60)}.}
 }
 \value{
 A data.table with one row per origin (\code{id}) and, for each threshold

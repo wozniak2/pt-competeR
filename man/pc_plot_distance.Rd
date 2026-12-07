@@ -10,7 +10,7 @@ pc_plot_distance(od, bin_km = 2, title = NULL)
 \item{od}{Output of \code{\link[=pc_ratio]{pc_ratio()}} (needs \code{euclid_km} from \code{\link[=pc_congestion]{pc_congestion()}}),
 or a \code{\link[=pc_run]{pc_run()}} result.}
 
-\item{bin_km}{Width of the distance bins.}
+\item{bin_km}{Width of the distance bins. Default \code{2}.}
 
 \item{title}{Optional title.}
 }

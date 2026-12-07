@@ -26,16 +26,16 @@ the same weekday and time of day in the coming weeks is used.}
 
 \item{key}{TomTom API key; see \code{\link[=pc_tomtom_key]{pc_tomtom_key()}}.}
 
-\item{n}{Number of pairs (requests), spread evenly over the distance bands.}
+\item{n}{Number of pairs (requests), spread evenly over the distance bands. Default \code{300}.}
 
-\item{bands}{Road-distance band limits (km).}
+\item{bands}{Road-distance band limits (km). Default \code{c(0, 5, 10, 15, 20, 30, Inf)}.}
 
-\item{circuity}{Road distance / straight-line distance.}
+\item{circuity}{Road distance / straight-line distance. Default \code{1.3}.}
 
 \item{min_pairs}{Bands with fewer answered pairs take the median factor of
-all pairs.}
+all pairs. Default \code{5}.}
 
-\item{seed}{Random seed for the sample.}
+\item{seed}{Random seed for the sample. Default \code{1}.}
 }
 \value{
 A data.frame with \code{lower_km}, \code{upper_km}, \code{k} and \code{n} (answered

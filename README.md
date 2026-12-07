@@ -40,7 +40,7 @@ remotes::install_github("wozniak2/pt-competeR")
 
 | Requirement | Why | How |
 |---|---|---|
-| **Java 21** | routing with [r5r](https://CRAN.R-project.org/package=r5r) | [Adoptium Temurin 21](https://adoptium.net/) |
+| **Java 21** (exactly: r5r refuses other versions; point `JAVA_HOME` to it) | routing with [r5r](https://CRAN.R-project.org/package=r5r) | [Adoptium Temurin 21](https://adoptium.net/) |
 | **osmium** (recommended) | clips OpenStreetMap extracts to the region and merges them across borders | `conda install -c conda-forge osmium-tool` · `apt install osmium-tool` · `brew install osmium-tool`; set `PTCOMPETER_OSMIUM` if it is not on the `PATH` |
 | **GWmodel** (optional) | the [frequency map](#where-more-frequent-service-helps-most) | `install.packages("GWmodel")` |
 

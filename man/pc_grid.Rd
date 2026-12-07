@@ -9,7 +9,7 @@ pc_grid(area, cell = 200)
 \arguments{
 \item{area}{A \code{\link[=pc_area]{pc_area()}} object.}
 
-\item{cell}{Cell size in metres (200 in the reference study).}
+\item{cell}{Cell size in metres (200 in the reference study). Default \code{200}.}
 }
 \value{
 sf polygons with \code{cell_id}, \code{in_core} (centroid in the core city)

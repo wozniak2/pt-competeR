@@ -11,7 +11,7 @@ The workflow, one function per step:
 \item \code{\link[=pc_area]{pc_area()}} core city and commuting region;
 \item \code{\link[=pc_grid]{pc_grid()}}, \code{\link[=pc_population]{pc_population()}}, \code{\link[=pc_workplaces]{pc_workplaces()}} the 200 m surfaces
 (GHSL population, OSM buildings and points of interest, GHSL
-non-residential volume as fallback), with \code{\link[=pc_ghs_download]{pc_ghs_download()}} and
+non-residential volume as fallback), with \code{\link[=pc_ghsl_download]{pc_ghsl_download()}} and
 \code{\link[=pc_osm_layers]{pc_osm_layers()}} to fetch the inputs;
 \item \code{\link[=pc_cells]{pc_cells()}} origin and destination cells;
 \item \code{\link[=pc_network]{pc_network()}}, \code{\link[=pc_route]{pc_route()}} car and PT travel times with r5r;

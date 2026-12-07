@@ -8,7 +8,7 @@
 #'
 #' @param od Output of [pc_ratio()].
 #' @param cells Output of [pc_cells()].
-#' @param thresholds Travel-time thresholds in minutes.
+#' @param thresholds Travel-time thresholds in minutes. Default `c(30, 45, 60)`.
 #' @return A data.table with one row per origin (`id`) and, for each threshold
 #'   `t`, `jobs_pt_t`, `jobs_car_t` and `acc_ratio_t` (PT jobs / car jobs).
 #' @export
@@ -42,7 +42,7 @@ pc_accessibility <- function(od, cells, thresholds = c(30, 45, 60)) {
 #' @param od Output of [pc_ratio()].
 #' @param cells Output of [pc_cells()].
 #' @param area A [pc_area()] object.
-#' @param comparable Ratio counted as comparable.
+#' @param comparable Ratio counted as comparable. Default `1.5`.
 #' @return sf points (area CRS) with `id`, `jobs`, `residents_car`,
 #'   `residents_pt`, `pct_residents_pt`, `pct_residents_comparable`,
 #'   `mean_ratio`.
@@ -96,7 +96,7 @@ pc_lau <- function(area, cache_dir = pc_cache_dir()) {
 #'
 #' @param origins Output of [pc_typology()].
 #' @param units sf polygons, e.g. from [pc_lau()].
-#' @param name_col Column with the unit name.
+#' @param name_col Column with the unit name. Default `"LAU_NAME"`.
 #' @param core Optional core city polygon (`area$core`). Units lying mostly (at
 #'   least half their area) in the core are left out: the residents of the
 #'   core are not origins (they live where the jobs are), so such a unit would

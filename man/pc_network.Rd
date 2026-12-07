@@ -14,9 +14,9 @@ builds much faster than a whole country or province extract.}
 
 \item{gtfs}{Character vector of GTFS \code{.zip} files.}
 
-\item{memory}{Java heap, for example \code{"16G"}.}
+\item{memory}{Java heap, for example \code{"16G"}. Default \code{"16G"}.}
 
-\item{overwrite}{Rebuild even if \code{network.dat} exists.}
+\item{overwrite}{Rebuild even if \code{network.dat} exists. Default \code{FALSE}.}
 }
 \value{
 An r5r network object.

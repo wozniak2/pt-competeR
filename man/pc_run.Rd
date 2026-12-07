@@ -47,19 +47,19 @@ car times), \code{"tomtom"} to measure them for this city with
 \code{\link[=pc_congestion_tomtom]{pc_congestion_tomtom()}}, or \code{"auto"}: TomTom when a key is set
 (\code{\link[=pc_tomtom_key]{pc_tomtom_key()}}), else \code{\link[=pc_congestion_poznan]{pc_congestion_poznan()}}.}
 
-\item{cell}{Grid cell size (m).}
+\item{cell}{Grid cell size (m). Default \code{200}.}
 
-\item{working_age_share}{See \code{\link[=pc_population]{pc_population()}}.}
+\item{working_age_share}{See \code{\link[=pc_population]{pc_population()}}. Default \code{0.55}.}
 
 \item{cells_args, route_args, workplace_args}{Lists of further arguments to
 \code{\link[=pc_cells]{pc_cells()}}, \code{\link[=pc_route]{pc_route()}} and \code{\link[=pc_workplaces]{pc_workplaces()}}.}
 
-\item{drivers}{Fit \code{\link[=pc_drivers]{pc_drivers()}}.}
+\item{drivers}{Fit \code{\link[=pc_drivers]{pc_drivers()}}. Default \code{TRUE}.}
 
 \item{gwr}{Fit \code{\link[=pc_gwr]{pc_gwr()}} (needs the GWmodel package; skipped with a message
-when it is missing or the region has too few areas with PT).}
+when it is missing or the region has too few areas with PT). Default \code{TRUE}.}
 
-\item{memory}{Java heap for r5r.}
+\item{memory}{Java heap for r5r. Default \code{"16G"}.}
 
 \item{cache_dir}{Folder for the inputs that do not depend on the run
 settings: GHSL tiles and clips, OSM layers and r5r networks. Point several
@@ -82,7 +82,7 @@ A list with \code{area}, \code{departure}, \code{grid}, \code{cells}, \code{od} 
 \code{dir} as GeoPackages and CSV files.
 }
 \description{
-Chains \code{\link[=pc_ghs_download]{pc_ghs_download()}}, \code{\link[=pc_osm_layers]{pc_osm_layers()}}, \code{\link[=pc_grid]{pc_grid()}},
+Chains \code{\link[=pc_ghsl_download]{pc_ghsl_download()}}, \code{\link[=pc_osm_layers]{pc_osm_layers()}}, \code{\link[=pc_grid]{pc_grid()}},
 \code{\link[=pc_population]{pc_population()}}, \code{\link[=pc_workplaces]{pc_workplaces()}}, \code{\link[=pc_cells]{pc_cells()}}, \code{\link[=pc_network]{pc_network()}},
 \code{\link[=pc_route]{pc_route()}}, \code{\link[=pc_congestion]{pc_congestion()}}, \code{\link[=pc_ratio]{pc_ratio()}}, \code{\link[=pc_origins]{pc_origins()}},
 \code{\link[=pc_stops]{pc_stops()}}, \code{\link[=pc_typology]{pc_typology()}} and (optionally) \code{\link[=pc_drivers]{pc_drivers()}} and \code{\link[=pc_gwr]{pc_gwr()}}. Each step

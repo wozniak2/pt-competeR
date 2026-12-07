@@ -12,8 +12,12 @@ pc_area(core, region, crs = NULL, centre = NULL)
 \item{region}{sf or sfc polygon(s) of the commuting region, for example a
 GHSL Functional Urban Area or a set of municipalities.}
 
-\item{crs}{Projected CRS used for the grid and all distances. Default: the
-UTM zone of the region's centroid.}
+\item{crs}{CRS used for the grid and all distances: anything \code{\link[sf:st_crs]{sf::st_crs()}}
+accepts (EPSG code, WKT, \code{crs} object), projected and in metres. Default:
+the UTM zone of the region's centre. To keep the CRS of your own boundary
+files, pass \code{crs = sf::st_crs(region)} (for example a national grid such
+as EPSG:2180 in Poland). Geographic CRSs (degrees, such as EPSG:4326) are
+refused.}
 
 \item{centre}{Optional point (sf/sfc or \code{c(lon, lat)}) used as the city
 centre for distance-to-centre predictors. Default: centroid of the core.}
@@ -31,4 +35,6 @@ the region.
 core <- sf::st_buffer(sf::st_sfc(sf::st_point(c(10.31, 43.55)), crs = 4326), 4000)
 region <- sf::st_buffer(core, 15000)
 pc_area(core, region)
+# another projected CRS instead of UTM, here the European LAEA grid
+pc_area(core, region, crs = 3035)
 }

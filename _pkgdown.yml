@@ -10,8 +10,8 @@ reference:
     contents:
       - pc_area
       - pc_utm_crs
-      - pc_ghs_tiles
-      - pc_ghs_download
+      - pc_ghsl_tiles
+      - pc_ghsl_download
       - pc_osm_layers
       - pc_osm_network
       - pc_osm_stops

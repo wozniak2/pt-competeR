@@ -13,7 +13,7 @@ pc_osm_network(pbf, area, dir, tolerance = 25)
 
 \item{dir}{Output folder.}
 
-\item{tolerance}{Simplification tolerance in metres.}
+\item{tolerance}{Simplification tolerance in metres. Default \code{25}.}
 }
 \value{
 sf lines (area CRS) with a column \code{type}: \code{"motorway"} (motorways

@@ -7,8 +7,12 @@
 #' @param core sf or sfc polygon(s) of the core city.
 #' @param region sf or sfc polygon(s) of the commuting region, for example a
 #'   GHSL Functional Urban Area or a set of municipalities.
-#' @param crs Projected CRS used for the grid and all distances. Default: the
-#'   UTM zone of the region's centroid.
+#' @param crs CRS used for the grid and all distances: anything [sf::st_crs()]
+#'   accepts (EPSG code, WKT, `crs` object), projected and in metres. Default:
+#'   the UTM zone of the region's centre. To keep the CRS of your own boundary
+#'   files, pass `crs = sf::st_crs(region)` (for example a national grid such
+#'   as EPSG:2180 in Poland). Geographic CRSs (degrees, such as EPSG:4326) are
+#'   refused.
 #' @param centre Optional point (sf/sfc or `c(lon, lat)`) used as the city
 #'   centre for distance-to-centre predictors. Default: centroid of the core.
 #' @return An object of class `pc_area`: a list with `core`, `region` (sfc in
@@ -18,9 +22,16 @@
 #' core <- sf::st_buffer(sf::st_sfc(sf::st_point(c(10.31, 43.55)), crs = 4326), 4000)
 #' region <- sf::st_buffer(core, 15000)
 #' pc_area(core, region)
+#' # another projected CRS instead of UTM, here the European LAEA grid
+#' pc_area(core, region, crs = 3035)
 pc_area <- function(core, region, crs = NULL, centre = NULL) {
   # project first: planar repair and union avoid s2 failures on imperfect boundary files
   crs <- if (is.null(crs)) pc_utm_crs(region) else sf::st_crs(crs)
+  if (is.na(crs)) stop("`crs` is not a valid CRS")
+  if (isTRUE(sf::st_is_longlat(crs)) || !identical(crs$units_gdal, "metre")) {
+    stop("`crs` must be projected and in metres (", crs$input, " is not); ",
+         "leave it NULL for the UTM zone or pass e.g. a national grid")
+  }
   g_core <- sf::st_union(sf::st_make_valid(sf::st_transform(sf::st_geometry(core), crs)))
   g_reg <- sf::st_union(sf::st_make_valid(sf::st_transform(sf::st_geometry(region), crs)))
   g_reg <- sf::st_union(g_reg, g_core)
@@ -66,12 +77,34 @@ pc_download <- function(url, dest, timeout = 3600) {
   unlink(part)
   ok <- tryCatch({ utils::download.file(url, part, mode = "wb", quiet = TRUE) == 0 },
                  error = function(e) FALSE, warning = function(w) FALSE)
-  if (ok && file.exists(part) && file.size(part) > 0) {
-    file.rename(part, dest)
-    return(TRUE)
-  }
+  if (ok && file.exists(part) && file.size(part) > 0) return(pc_move(part, dest))
   unlink(part)
   FALSE
+}
+
+# move a file, replacing `to`. file.rename() cannot move between file systems (on Linux the
+# session's temporary folder is often on another one: "Invalid cross-device link"), so copy then.
+pc_move <- function(from, to, rename = file.rename) {
+  if (suppressWarnings(rename(from, to))) return(TRUE)
+  ok <- file.copy(from, to, overwrite = TRUE) && file.exists(to) && file.size(to) == file.size(from)
+  if (ok) unlink(from) else unlink(to)
+  ok
+}
+
+# Write a cached file through a temporary name in the same folder: an interrupted write never
+# leaves a truncated file that later runs would reuse. `write` gets the temporary path.
+pc_write_atomic <- function(out, write) {
+  part <- file.path(dirname(out), paste0(".part_", basename(out)))   # same extension, for GDAL
+  unlink(part)
+  on.exit(unlink(part))
+  write(part)
+  if (!file.exists(part) || !pc_move(part, out)) stop("could not write ", out)
+  out
+}
+
+# zip the files of a folder (no subfolders) into `out`
+pc_zip_dir <- function(src, out) {
+  pc_write_atomic(out, function(p) zip::zip(p, files = list.files(src), root = src))
 }
 
 # Version of the calculations behind saved steps. Change it only when a change in the code
@@ -120,4 +153,9 @@ pc_bbox_ll <- function(area, buffer = 0) {
   r <- area$region
   if (buffer > 0) r <- sf::st_buffer(r, buffer)
   unname(as.numeric(sf::st_bbox(sf::st_transform(r, 4326))))
+}
+
+# saveRDS() through a temporary file, so an interrupted run never leaves a truncated saved step
+pc_save_rds <- function(object, file) {
+  invisible(pc_write_atomic(file, function(p) saveRDS(object, p)))
 }

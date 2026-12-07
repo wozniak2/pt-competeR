@@ -4,7 +4,7 @@
 #' 1. [pc_area()] core city and commuting region;
 #' 2. [pc_grid()], [pc_population()], [pc_workplaces()] the 200 m surfaces
 #'    (GHSL population, OSM buildings and points of interest, GHSL
-#'    non-residential volume as fallback), with [pc_ghs_download()] and
+#'    non-residential volume as fallback), with [pc_ghsl_download()] and
 #'    [pc_osm_layers()] to fetch the inputs;
 #' 3. [pc_cells()] origin and destination cells;
 #' 4. [pc_network()], [pc_route()] car and PT travel times with r5r;

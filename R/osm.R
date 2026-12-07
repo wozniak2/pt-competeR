@@ -76,7 +76,7 @@ pc_osm_stops <- function(pbf, area, dir) {
   x <- sf::st_sf(type = type, geometry = sf::st_geometry(x))[!pt_off, ]
   x <- sf::st_transform(x, area$crs)
   x <- x[lengths(sf::st_intersects(x, sf::st_buffer(area$region, 1000))) > 0, ]
-  saveRDS(x, f)
+  pc_save_rds(x, f)
   x
 }
 
@@ -89,7 +89,7 @@ pc_osm_stops <- function(pbf, area, dir) {
 #' @param pbf Path to an `.osm.pbf` file covering the region.
 #' @param area A [pc_area()] object.
 #' @param dir Output folder.
-#' @param tolerance Simplification tolerance in metres.
+#' @param tolerance Simplification tolerance in metres. Default `25`.
 #' @return sf lines (area CRS) with a column `type`: `"motorway"` (motorways
 #'   and trunk roads), `"primary"` or `"rail"`.
 #' @export
@@ -117,7 +117,7 @@ pc_osm_network <- function(pbf, area, dir, tolerance = 25) {
   x <- suppressWarnings(sf::st_intersection(x, area$region))
   x <- sf::st_simplify(x, dTolerance = tolerance)
   x <- x[!sf::st_is_empty(x), ]
-  saveRDS(x, f)
+  pc_save_rds(x, f)
   x
 }
 

@@ -11,7 +11,7 @@ pc_unit_summary(origins, units, name_col = "LAU_NAME", core = NULL)
 
 \item{units}{sf polygons, e.g. from \code{\link[=pc_lau]{pc_lau()}}.}
 
-\item{name_col}{Column with the unit name.}
+\item{name_col}{Column with the unit name. Default \code{"LAU_NAME"}.}
 
 \item{core}{Optional core city polygon (\code{area$core}). Units lying mostly (at
 least half their area) in the core are left out: the residents of the

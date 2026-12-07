@@ -1,7 +1,7 @@
 #' Square grid over the region
 #'
 #' @param area A [pc_area()] object.
-#' @param cell Cell size in metres (200 in the reference study).
+#' @param cell Cell size in metres (200 in the reference study). Default `200`.
 #' @return sf polygons with `cell_id`, `in_core` (centroid in the core city)
 #'   and `x`, `y` (centroid coordinates in the area CRS).
 #' @export
@@ -31,7 +31,7 @@ pc_zonal_sum <- function(r, grid) {
 #' Residents per grid cell from GHS-POP
 #'
 #' @param grid Output of [pc_grid()].
-#' @param ghs_pop Path or SpatRaster of GHS-POP (see [pc_ghs_download()]).
+#' @param ghs_pop Path or SpatRaster of GHS-POP (see [pc_ghsl_download()]).
 #' @param working_age_share Multiplier from total to commuting-age population.
 #'   The default 0.55 is the ratio of working-age (26-60) register population
 #'   to GHS-POP in the Poznan reference study; it keeps the residents cutoff
@@ -41,7 +41,7 @@ pc_zonal_sum <- function(r, grid) {
 #' @examples
 #' \dontrun{
 #' g <- pc_grid(livorno$area)
-#' g <- pc_population(g, pc_ghs_download(livorno$area, "pop", dir = tempdir()))
+#' g <- pc_population(g, pc_ghsl_download(livorno$area, "pop", dir = tempdir()))
 #' sum(g$pop)
 #' }
 pc_population <- function(grid, ghs_pop, working_age_share = 0.55) {
@@ -70,12 +70,12 @@ pc_population <- function(grid, ghs_pop, working_age_share = 0.55) {
 #' @param total_jobs Total number of jobs in the scope (for example registered
 #'   employment of the core city).
 #' @param ghs_nres Optional path or SpatRaster of GHS-BUILT-V non-residential
-#'   volume (see [pc_ghs_download()]).
+#'   volume (see [pc_ghsl_download()]).
 #' @param scope `"core"` puts all jobs in the core city (destinations are core
-#'   cells, as in the reference study); `"region"` spreads them over the region.
-#' @param poi_share Weight of the point term (0.2 in the reference study).
-#' @param building_source `"auto"`, `"osm"` or `"ghs"`.
-#' @param min_typed_share Threshold for `"auto"`.
+#'   cells, as in the reference study); `"region"` spreads them over the region. Default `"core"`.
+#' @param poi_share Weight of the point term (0.2 in the reference study). Default `0.2`.
+#' @param building_source `"auto"`, `"osm"` or `"ghs"`. Default `"auto"`.
+#' @param min_typed_share Threshold for `"auto"`. Default `0.25`.
 #' @return `grid` with columns `jobs`, `bld` (building term) and `poi`, and
 #'   attributes `building_source` and `typed_share`.
 #' @export
@@ -151,18 +151,18 @@ pc_workplaces <- function(grid, osm, total_jobs, ghs_nres = NULL, scope = c("cor
 #' @param grid Grid with `pop` and `jobs` (see [pc_population()],
 #'   [pc_workplaces()]).
 #' @param min_pop,min_jobs Cutoffs per origin cell and per destination (cell or
-#'   block). Reference study: 10 and 30 on 200 m cells.
+#'   block). Reference study: 10 and 30 on 200 m cells. Defaults: `min_pop = 10`, `min_jobs = 50`.
 #' @param scope `"ring_to_core"`: origins outside the core, destinations in the
-#'   core (reference study); `"all_to_core"`: origins anywhere.
+#'   core (reference study); `"all_to_core"`: origins anywhere. Default `"ring_to_core"`.
 #' @param dest_aggregate Integer factor merging destination cells into coarser
 #'   blocks (2 = 400 m) before routing; jobs are summed and the block is placed
-#'   at its job-weighted centroid. 1 keeps grid cells.
+#'   at its job-weighted centroid. 1 keeps grid cells. Default `2`.
 #' @param origin_aggregate Same for origins (residents summed, population-
 #'   weighted centroid). This is the main lever on routing time (about
-#'   factor^2), at the cost of a coarser typology.
+#'   factor^2), at the cost of a coarser typology. Default `1`.
 #' @param max_origins Upper limit on origins: if a large region (e.g. a
 #'   satellite town whose commuting area is a whole capital region) has more,
-#'   origins are merged into coarser blocks until it fits, with a message.
+#'   origins are merged into coarser blocks until it fits, with a message. Default `15000`.
 #' @return A list of sf points in WGS84 (`origins`, `destinations`, with `id`,
 #'   `pop`/`jobs`, and projected `x`, `y`) and a `kept` table with the share of
 #'   residents and jobs retained.

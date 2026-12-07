@@ -14,7 +14,7 @@ pc_congestion(od, cells, factors = NULL, circuity = 1.3)
 \item{factors}{\code{NULL} (no scaling), a single number, or a data.frame with
 \code{lower_km}, \code{upper_km}, \code{k} (see \code{\link[=pc_congestion_poznan]{pc_congestion_poznan()}}).}
 
-\item{circuity}{Road distance / straight-line distance.}
+\item{circuity}{Road distance / straight-line distance. Default \code{1.3}.}
 }
 \value{
 \code{od} with \code{euclid_km} and \code{car_time_cal}.

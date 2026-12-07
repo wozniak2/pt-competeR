@@ -21,9 +21,9 @@ pc_find_city(
 \item{cache_dir}{Folder for the boundary files, downloaded once (default
 \code{\link[=pc_cache_dir]{pc_cache_dir()}}).}
 
-\item{source}{\code{"auto"} (Eurostat, then GHSL), \code{"eurostat"} or \code{"ghsl"}.}
+\item{source}{\code{"auto"} (Eurostat, then GHSL), \code{"eurostat"} or \code{"ghsl"}. Default \code{"auto"}.}
 
-\item{fallback_buffer_km}{Buffer around the core when no FUA is found.}
+\item{fallback_buffer_km}{Buffer around the core when no FUA is found. Default \code{20}.}
 
 \item{shared_fua}{For an FUA shared by several Urban Audit cities:
 \code{"split"} (default) leaves out the other cities and the municipalities

@@ -3,8 +3,45 @@ poznan_box <- function() {
 }
 
 test_that("GHSL tile and UTM zone are found", {
-  expect_equal(pc_ghs_tiles(poznan_box()), "R3_C20")
+  expect_equal(pc_ghsl_tiles(poznan_box()), "R3_C20")
   expect_equal(pc_utm_crs(poznan_box())$epsg, 32633L)
+  expect_warning(expect_equal(pc_ghs_tiles(poznan_box()), "R3_C20"), "deprecated")
+})
+
+test_that("pc_area keeps a projected CRS and refuses degrees", {
+  core <- sf::st_buffer(sf::st_transform(poznan_box(), 2180), -3000)
+  a <- pc_area(core, poznan_box(), crs = sf::st_crs(core))
+  expect_equal(a$crs$epsg, 2180L)
+  expect_equal(pc_area(core, poznan_box())$crs$epsg, 32633L)
+  expect_error(pc_area(core, poznan_box(), crs = 4326), "projected and in metres")
+})
+
+test_that("GHSL epochs are checked before any download", {
+  expect_error(pc_ghsl_download(livorno$area, "pop", tempdir(), epoch = 2012), "1975, 1980")
+  expect_error(pc_ghsl_download(livorno$region, "pop", tempdir()), "pc_area")
+})
+
+test_that("files move between folders even when rename fails", {
+  from <- tempfile(); writeLines("x", from)
+  to <- file.path(tempfile(), "y.txt"); dir.create(dirname(to))
+  # as file.rename() between file systems ("Invalid cross-device link")
+  expect_true(ptcompeteR:::pc_move(from, to, rename = function(...) FALSE))
+  expect_false(file.exists(from))
+  expect_equal(readLines(to), "x")
+})
+
+test_that("an interrupted write leaves no cached file", {
+  d <- tempfile(); dir.create(d); out <- file.path(d, "step.rds")
+  expect_error(ptcompeteR:::pc_write_atomic(out, function(p) { writeLines("half", p); stop("interrupted") }), "interrupted")
+  expect_false(file.exists(out))
+  expect_length(list.files(d, all.files = TRUE, no.. = TRUE), 0)
+  ptcompeteR:::pc_save_rds(1:3, out)
+  expect_equal(readRDS(out), 1:3)
+})
+
+test_that("the Java version is read or NA", {
+  v <- ptcompeteR:::pc_java_version()
+  expect_true(is.na(v) || (is.integer(v) && v >= 1))
 })
 
 test_that("OSM other_tags are parsed", {

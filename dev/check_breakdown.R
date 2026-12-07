@@ -1,6 +1,6 @@
 source("dev/poznan_inputs.R")
-grid <- pc_workplaces(pc_population(pc_grid(area, 200), pc_ghs_download(area, "pop", file.path(cache, "ghs"))),
-                      pc_osm_layers(osm_pbf, area, file.path(cache, "osm")), total_jobs, pc_ghs_download(area, "nres", file.path(cache, "ghs")))
+grid <- pc_workplaces(pc_population(pc_grid(area, 200), pc_ghsl_download(area, "pop", file.path(cache, "ghs"))),
+                      pc_osm_layers(osm_pbf, area, file.path(cache, "osm")), total_jobs, pc_ghsl_download(area, "nres", file.path(cache, "ghs")))
 for (mp in c(5, 10, 20, 30)) suppressMessages({ cl <- pc_cells(grid, min_pop = mp, min_jobs = 50); cat("min_pop", mp, ":", cl$kept$origins, "origins,", round(cl$kept$pop_kept_pct, 1), "% residents\n") })
 cells <- suppressMessages(pc_cells(grid))
 set.seed(7); o <- cells$origins[sample(nrow(cells$origins), 20), ]; o$id <- as.character(o$id)

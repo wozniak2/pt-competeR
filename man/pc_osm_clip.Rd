@@ -13,7 +13,7 @@ pc_osm_clip(pbf, area, dir = dirname(pbf), buffer_km = 5)
 
 \item{dir}{Output folder.}
 
-\item{buffer_km}{Buffer around the region (keeps roads just outside it).}
+\item{buffer_km}{Buffer around the region (keeps roads just outside it). Default \code{5}.}
 }
 \value{
 Path to the clipped (or original) \code{.pbf}.

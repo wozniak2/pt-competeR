@@ -13,7 +13,7 @@ pc_destinations(od, cells, area, comparable = 1.5)
 
 \item{area}{A \code{\link[=pc_area]{pc_area()}} object.}
 
-\item{comparable}{Ratio counted as comparable.}
+\item{comparable}{Ratio counted as comparable. Default \code{1.5}.}
 }
 \value{
 sf points (area CRS) with \code{id}, \code{jobs}, \code{residents_car},

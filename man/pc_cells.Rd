@@ -19,22 +19,22 @@ pc_cells(
 \code{\link[=pc_workplaces]{pc_workplaces()}}).}
 
 \item{min_pop, min_jobs}{Cutoffs per origin cell and per destination (cell or
-block). Reference study: 10 and 30 on 200 m cells.}
+block). Reference study: 10 and 30 on 200 m cells. Defaults: \code{min_pop = 10}, \code{min_jobs = 50}.}
 
 \item{scope}{\code{"ring_to_core"}: origins outside the core, destinations in the
-core (reference study); \code{"all_to_core"}: origins anywhere.}
+core (reference study); \code{"all_to_core"}: origins anywhere. Default \code{"ring_to_core"}.}
 
 \item{dest_aggregate}{Integer factor merging destination cells into coarser
 blocks (2 = 400 m) before routing; jobs are summed and the block is placed
-at its job-weighted centroid. 1 keeps grid cells.}
+at its job-weighted centroid. 1 keeps grid cells. Default \code{2}.}
 
 \item{origin_aggregate}{Same for origins (residents summed, population-
 weighted centroid). This is the main lever on routing time (about
-factor^2), at the cost of a coarser typology.}
+factor^2), at the cost of a coarser typology. Default \code{1}.}
 
 \item{max_origins}{Upper limit on origins: if a large region (e.g. a
 satellite town whose commuting area is a whole capital region) has more,
-origins are merged into coarser blocks until it fits, with a message.}
+origins are merged into coarser blocks until it fits, with a message. Default \code{15000}.}
 }
 \value{
 A list of sf points in WGS84 (\code{origins}, \code{destinations}, with \code{id},

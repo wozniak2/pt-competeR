@@ -87,7 +87,7 @@ print.pc_cache_info <- function(x, ...) {
 #' @param what Parts to delete: any of `"networks"` (the largest part, and the
 #'   cheapest to rebuild), `"clips"` (OpenStreetMap and timetable files
 #'   clipped to a study area), `"osm"`, `"gtfs"`, `"ghs"`, `"eurostat"`, or
-#'   `"all"`.
+#'   `"all"`. Default `"networks"`.
 #' @param cache_dir Cache folder (default [pc_cache_dir()]).
 #' @param ask Ask before deleting (default in interactive sessions).
 #' @return The number of megabytes freed, invisibly.
